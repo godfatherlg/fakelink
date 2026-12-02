@@ -387,5 +387,24 @@ test('a rendered prefix tells whether the keyword was already there', () => {
 });
 
 console.log('');
+console.log('word boundaries');
+
+test('the fast boundary check agrees with the Unicode regex', () => {
+    const reference = /[^\p{L}\p{N}]/u;
+    const sample = [
+        'a', 'Z', '0', '_', ' ', '\n', '.', '-', '#',
+        '试', '验', '項', '目', '牙', '痛',
+        'あ', 'ア', '한', '글',
+        '。', '、', '「', '」', '　',
+        '１', 'Ａ', 'ｂ',
+        'é', 'ß', 'Ω', 'ж',
+        '😀', '²', 'Ⅷ', '·',
+    ];
+    for (const char of sample) {
+        assert.equal(PrefixTree.checkWordBoundary(char), reference.test(char), `mismatch for ${char}`);
+    }
+});
+
+console.log('');
 console.log(`${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);

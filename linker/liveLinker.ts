@@ -279,6 +279,12 @@ class AutoLinkerPlugin implements PluginValue {
     // document, so it is rebuilt exactly when the document changes.
     private firstOccurrenceCache: { doc: unknown; ctx: FirstOccurrenceContext } | null = null;
 
+    // Scan results per line number for the current document and index
+    // generation. Scrolling re-scans the same visible lines on every viewport
+    // change; with the cache only the lines new to the viewport are scanned.
+    private lineScans = new Map<number, VirtualMatch[]>();
+    private scanCacheGeneration = -1;
+
     // Cache the active Markdown view so we don't call getActiveViewOfType()
     // on every cursor move. Invalidated on active-leaf-change.
     private cachedActiveView: MarkdownView | null | undefined = undefined;
@@ -599,6 +605,10 @@ class AutoLinkerPlugin implements PluginValue {
             // that did not change, so the per-tick cost is a rebuilt range set,
             // not a repaint of every link.
             this.linkerCache.updateCache(force);
+            // An edit, a settings change or another note invalidates every
+            // cached line; an index change is caught by the generation check
+            // inside buildDecorations.
+            if (update.docChanged || force || fileChanged) this.lineScans.clear();
             this.decorations = this.buildDecorations(update.view, updateIsOnActiveView);
             this.lastActiveFile = activeFile ?? '';
         }
@@ -615,6 +625,7 @@ class AutoLinkerPlugin implements PluginValue {
     private rebuildFromView(): void {
         // Same guard as update(): do not rebuild against an empty (just-reset) index.
         if (!this.linkerCache.cache.isReady) return;
+        this.lineScans.clear();
         this.decorations = this.buildDecorations(this.view, true);
         this.view.dispatch({});
     }
@@ -878,6 +889,12 @@ class AutoLinkerPlugin implements PluginValue {
         const scanRanges = view.visibleRanges.length > 0
             ? view.visibleRanges
             : [{ from: 0, to: Math.min(view.state.doc.length, 5000) }];
+        // Math and code widgets cut the viewport into several visible ranges,
+        // and one line can lie in more than one of them. Its matches are then
+        // offered once per range; the RangeSetBuilder needs each exactly once
+        // and in ascending order, so a match is only added the first time.
+        let lastAddedLine = -1;
+        let lastAddedFrom = -1;
         for (const { from, to } of scanRanges) {
             this.linkerCache.reset();
             const text = view.state.doc.sliceString(from, to);
@@ -895,12 +912,51 @@ class AutoLinkerPlugin implements PluginValue {
             // const additions: { id: number; files: TFile[]; from: number; to: number; widget: WidgetType }[] = [];
             let matches: VirtualMatch[] = [];
             let id = 0;
-            let wordStartRel = 0; // start offset (relative to `text`) of the current document word
-            // Iterate over every char in the text
-            for (let i = 0; i <= text.length; i) {
+            // Scanning is done one line at a time and the result of a line is
+            // cached: scrolling re-scans the same visible lines on every
+            // viewport change, and a line only changes when the document, the
+            // note or the index does. Only lines new to the viewport are
+            // really scanned; the rest are reused.
+            if (this.scanCacheGeneration !== this.linkerCache.scanGeneration) {
+                this.lineScans.clear();
+                this.scanCacheGeneration = this.linkerCache.scanGeneration;
+            }
+            if (this.lineScans.size > 800) this.lineScans.clear();
+            const scanDoc = view.state.doc;
+            const firstLineNumber = scanDoc.lineAt(from).number;
+            const lastLineNumber = scanDoc.lineAt(Math.max(from, to - 1)).number;
+            for (let lineNumber = firstLineNumber; lineNumber <= lastLineNumber; lineNumber++) {
+                const cachedLine = this.lineScans.get(lineNumber);
+                if (cachedLine) {
+                    for (const stored of cachedLine) {
+                        if (stored.to <= from || stored.from >= to) continue;
+                        if (lineNumber === lastAddedLine && stored.from <= lastAddedFrom) continue;
+                        matches.push(stored.clone(id++));
+                        lastAddedLine = lineNumber;
+                        lastAddedFrom = stored.from;
+                    }
+                    continue;
+                }
+                const lineStartIndex = matches.length;
+                {
+                // `from` and `text` deliberately shadow the range-level names:
+                // the character loop below is unchanged and works on one line.
+                const from = scanDoc.line(lineNumber).from;
+                const text = scanDoc.sliceString(from, scanDoc.line(lineNumber).to);
+                let wordStartRel = 0; // start offset (relative to `text`) of the current document word
+                this.linkerCache.reset();
+                // A line begins where a newline ended. Seed the traversal the
+                // way the continuous scan would have reached this point, so a
+                // keyword at the very start of a line is still found.
+                this.linkerCache.cache.pushChar('\n');
+                // Iterate over every char in the text
+                for (let i = 0; i <= text.length; i) {
                 // Do this to get unicode characters as whole chars and not only half of them
                 const codePoint = text.codePointAt(i)!;
-                const char = i < text.length ? String.fromCodePoint(codePoint) : '\n';
+                // charAt for the BMP (almost every character) is much cheaper
+                // than fromCodePoint; only astral characters need the latter.
+                const char = i >= text.length ? '\n'
+                    : codePoint > 0xFFFF ? String.fromCodePoint(codePoint) : text[i];
 
                 // If we are at a word boundary, get the current fitting files
                 const isWordBoundary = PrefixTree.checkWordBoundary(char); // , this.settings.wordBoundaryRegex
@@ -1243,6 +1299,17 @@ class AutoLinkerPlugin implements PluginValue {
                 this.linkerCache.cache.pushChar(char);
 
                 i += char.length;
+            }
+                const lineMatches = matches.splice(lineStartIndex);
+                this.lineScans.set(lineNumber, lineMatches.map((match) => match.clone(0)));
+                for (const match of lineMatches) {
+                    if (match.to <= from || match.from >= to) continue;
+                    if (lineNumber === lastAddedLine && match.from <= lastAddedFrom) continue;
+                    matches.push(match);
+                    lastAddedLine = lineNumber;
+                    lastAddedFrom = match.from;
+                }
+                }
             }
 
             // Recognize bare internal-link syntax like "a#b", "a#b#c",

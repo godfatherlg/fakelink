@@ -1,23 +1,45 @@
-# 1.24.37
+# 1.24.38
 
 ## 中文
 
-阅读视图的「只链一次」现在和编辑视图**完全一致**，判据都来自整篇笔记文本。
+滚动卡顿修复：插件不再在每次视口变化时把可见文字整块重扫一遍。
 
-- **阅读视图按整篇判断**：每个段落渲染时都能拿到整篇文本和本段首行，于是先查「这个词在段前是否已经出现过」，再查「本段已渲染的前缀里是否已经出现过」。两条都不成立才生成链接，不再依赖任何跨渲染记账。
-- **修掉的表现**：跨段重复时每段各链一次（一篇 2 段 × 2 次的两个标题，阅读视图原本 4 个链接，现在 2 个）；callout 与正文相互看不见；短词、行首空格、重复行在阅读视图与编辑视图结果不一致。
-- **删除阅读视图的「已链接」记账**：这套记账也是之前「整篇笔记渲染后一个链接都没有」的来源，一并去掉。
-- 编辑视图逻辑未改动；实时预览里的 callout 仍走原来的文本定位（那段刚刚修过，不回退）。
-- 实测对照（同一批笔记，编辑 vs 阅读）：正文在前 1/1、callout 在前 1/1、双标题 2/2、三字词 2/2、行首全角空格 1/1、加粗列表 1/1、关闭开关 7/7。
-- 47 条单元测试通过（新增行号与段内前缀两条）；`npx eslint .` 无报错。
+- **按行缓存扫描结果**：滚动时反复重扫的其实是同一批行，现在一行只扫一次；编辑、切换笔记、改设置、索引更新都会让缓存失效，只重算受影响的区域。
+- **降低单字符开销**：中日韩字符、数字、标点不再每个字符走一次 Unicode 属性正则，也不再为每个字符分配数组和 Set；只有少见字符才回退到正则。
+- **同时修掉一个隐藏问题**：公式/代码块会把一行切成多段可见区域，同一行的匹配会被重复加入；现在同一条匹配只加一次。
+
+实测（1,600+ 笔记的库，同一篇笔记、同一滚法）：
+
+| 场景 | 改前 | 改后 |
+|---|---|---|
+| 普通笔记（6 个链接）脚本滚动 50 步 | 3 次约 70ms 卡顿 | **0 次** |
+| `常错的公式`（116KB，公式多）脚本滚动 60 步 | 3 次 92–96ms | 1–2 次 69–82ms（低于插件关闭时的 3 次 75–81ms） |
+| 普通笔记，真实鼠标 99 次滚轮 / 9900 像素 | — | 3 次 75–91ms，p95 帧间隔 17ms |
+| 单次重建 decoration 耗时（滚动时） | 18–45ms | 2–6ms |
+
+公式笔记剩余的少量卡顿来自 Obsidian 自身渲染公式（关闭插件时同样存在），不是本插件。
+
+- 48 条单元测试通过（新增词边界快速路径与 Unicode 正则的一致性检查）；`npx eslint .` 无报错。
+- 编辑视图、阅读视图、callout 的判定逻辑均未改动，只优化扫描方式。
 
 ## English
 
-"Only link once" now behaves **exactly the same** in the reading view and the editor: both decide from the note text.
+Scrolling fix: the plugin no longer re-scans all visible text on every viewport change.
 
-- **The reading view decides from the whole note**: while a section renders, Obsidian hands it the whole note text plus the section's first line, so it can first ask "did this keyword already appear before this section?" and then "did it already appear in the rendered prefix of this section?". A link is created only when both answers are no - no cross-render bookkeeping is involved.
-- **What this fixes**: a keyword repeated in a later paragraph was linked once per paragraph (a two-heading glossary with two mentions each produced 4 links in the reading view instead of 2); callouts and the body did not see each other; short words, leading spaces and repeated lines disagreed between the two views.
-- **The reading view's "already linked" ledger is removed** - it was also the source of the earlier "whole note renders with no links" problem.
-- The editor is untouched; callouts in Live Preview keep their text-based lookup (recently fixed, no regression).
-- Measured with the same notes, edit vs reading view: body first 1/1, callout first 1/1, two-heading glossary 2/2, three-character keyword 2/2, leading ideographic space 1/1, bold list 1/1, option off 7/7.
-- 47 unit tests pass (two new: line offsets and section-prefix detection); `npx eslint .` is clean.
+- **Scan results are cached per line**: scrolling kept re-scanning the same visible lines; each line is now scanned once. Edits, note switches, settings changes and index updates invalidate the cache, so only the affected lines are recomputed.
+- **Cheaper per-character work**: Chinese/Japanese/Korean characters, digits and punctuation are decided by code point instead of a Unicode-property regex, and no array or set is allocated per character; only rare characters fall back to the regex.
+- **Also fixed a hidden problem**: math and code widgets cut a line into several visible ranges, and the same match was added once per range; each match is now added exactly once.
+
+Measured on a 1,600-note vault, same note and same scroll:
+
+| Case | Before | After |
+|---|---|---|
+| Ordinary note (6 links), scripted 50 steps | 3 stalls of ~70 ms | **0** |
+| `常错的公式` (116 KB, formula-heavy), scripted 60 steps | 3 stalls of 92-96 ms | 1-2 of 69-82 ms (below the 3 x 75-81 ms seen with the plugin disabled) |
+| Ordinary note, real mouse wheel, 99 events / 9900 px | - | 3 stalls of 75-91 ms, p95 frame gap 17 ms |
+| Decoration rebuild time while scrolling | 18-45 ms | 2-6 ms |
+
+The remaining stalls on the formula note come from Obsidian rendering the math itself (the same stalls happen with the plugin disabled).
+
+- 48 unit tests pass (new: the fast word-boundary path agrees with the Unicode regex); `npx eslint .` is clean.
+- No change to the editor, reading view or callout matching logic - only to how the scan is performed.

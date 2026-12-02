@@ -12,16 +12,16 @@ import { t } from './lang/helpers';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.24.37';
+export const WHATS_NEW_VERSION = '1.24.38';
 
 /**
  * Each entry is the English original - t() turns it into Chinese when the UI
  * language is Chinese, so there is nothing to keep in sync by hand.
  */
 const WHATS_NEW: string[] = [
-    '"Only link once" now behaves the same in the reading view and the editor: the reading view decides from the note text as well, so a keyword repeated in a later paragraph, a callout, a short word or a line starting with a space is linked exactly where the editor links it.',
-    'The reading view no longer keeps its own "already linked" ledger. That bookkeeping is what occasionally made a whole note render without any link, so it is gone.',
-    'Nothing changes in the editor, and callouts in Live Preview keep their text-based lookup.',
+    'Scrolling no longer hitches on ordinary notes: the visible text used to be scanned character by character on every viewport change (18-45 ms per scan in a large vault), which felt like a short stall each time the view moved. Scan results are now cached per line, so scrolling only scans the lines that have just entered the view.',
+    'The scan itself is cheaper: Chinese/Japanese/Korean characters, digits and punctuation are decided by code point instead of a Unicode-property regex, and no array or set is allocated for every character.',
+    'Nothing changes on screen; editing, switching notes, changing a setting or re-indexing clears the cache as before.',
 ];
 
 export class WhatsNewModal extends Modal {

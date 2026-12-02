@@ -1691,39 +1691,43 @@ export class PrefixTree {
 
     pushChar(char: string) {
         const newNodes: VisitedPrefixNode[] = [];
-        // Nodes already queued, so the membership test below is O(1). It used to
-        // rebuild an array of every queued node and scan it linearly for each
-        // node in _currentNodes, which made pushChar quadratic in the number of
-        // live nodes - and it runs once per character.
-        const queued = new Set<PrefixNode>();
-        const chars = [char, char.toLowerCase()];
+        const lower = char.toLowerCase();
+        // Upper/lower case only exist for cased scripts. A Chinese character,
+        // digit or punctuation mark is its own lowercase, and it used to be
+        // walked twice (and allocate an array plus a Set) for nothing. This runs
+        // once per scanned character, so that was most of the scan's cost.
+        const cased = lower !== char;
+        // Children of distinct nodes are distinct in a tree, so the queued set
+        // is only needed to dedupe the two spellings of a cased character.
+        const queued = cased ? new Set<PrefixNode>() : null;
+        let rootQueued = false;
 
-        chars.forEach((c) => {
+        for (let variant = 0; variant < (cased ? 2 : 1); variant++) {
+            const c = variant === 0 ? char : lower;
             const isBoundary = PrefixTree.checkWordBoundary(c);
-            // Skip when already queued: for a lowercase char both entries of
-            // `chars` are identical, which used to enqueue the root twice.
             // An unspaced-script char (Han / kana / Hangul) must also start a new
             // match: those scripts have no word boundaries, so without this a
             // keyword buried mid-text ("牙痛" in "我牙痛了") is never scanned when
             // the boundary/prefix/suffix toggles are all off (issue #20 follow-up).
             if ((this.settings.matchAnyPartsOfWords || isBoundary || this.settings.matchEndOfWords
                 || UNSPACED_SCRIPT_RE.test(c))
-                && !queued.has(this.root)) {
+                && !rootQueued) {
                 newNodes.push(new VisitedPrefixNode(this.root, true, isBoundary));
-                queued.add(this.root);
+                rootQueued = true;
             }
 
             for (const node of this._currentNodes) {
                 const child = node.node.children.get(c);
-                const startedAtBoundary = node.startedAtWordBeginning;
-                if (child && !queued.has(child)) {
-                    const newVisited = new VisitedPrefixNode(child, char === c, startedAtBoundary);
-                    newVisited.formattingDelta = node.formattingDelta;
-                    newNodes.push(newVisited);
+                if (!child) continue;
+                if (queued) {
+                    if (queued.has(child)) continue;
                     queued.add(child);
                 }
+                const newVisited = new VisitedPrefixNode(child, char === c, node.startedAtWordBeginning);
+                newVisited.formattingDelta = node.formattingDelta;
+                newNodes.push(newVisited);
             }
-        });
+        }
         this._currentNodes = newNodes;
     }
 
@@ -1749,12 +1753,33 @@ export class PrefixTree {
         return false;
     }
 
+    // \p{L}: any kind of letter; \p{N}: any kind of numeric character.
+    // Digits count as word characters, so a name like "科目二冲刺带背3"
+    // stays a single word instead of being cut off before the trailing digit.
+    private static readonly WORD_BOUNDARY_RE = /[^\p{L}\p{N}]/u;
+
     static checkWordBoundary(char: string): boolean {
-        // \p{L}: any kind of letter; \p{N}: any kind of numeric character.
-        // Digits count as word characters, so a name like "科目二冲刺带背3"
-        // stays a single word instead of being cut off before the trailing digit.
-        const pattern = /[^\p{L}\p{N}]/u;
-        return pattern.test(char);
+        // Called up to four times per scanned character. A Unicode-property
+        // regex costs more than the rest of the scan loop put together, so the
+        // common scripts are decided by code point and only the rest fall back.
+        const code = char.charCodeAt(0);
+        if (code < 128) {
+            const isDigit = code >= 48 && code <= 57;
+            const isUpper = code >= 65 && code <= 90;
+            const isLower = code >= 97 && code <= 122;
+            return !(isDigit || isUpper || isLower);
+        }
+        if (PrefixTree.isCjkLetterCode(code)) return false;
+        return PrefixTree.WORD_BOUNDARY_RE.test(char);
+    }
+
+    /** Letter blocks that make up most Chinese, Japanese and Korean text. */
+    private static isCjkLetterCode(code: number): boolean {
+        return (code >= 0x3040 && code <= 0x30FF)    // hiragana, katakana
+            || (code >= 0x3400 && code <= 0x4DBF)    // CJK extension A
+            || (code >= 0x4E00 && code <= 0x9FFF)    // CJK unified ideographs
+            || (code >= 0xAC00 && code <= 0xD7AF)    // Hangul syllables
+            || (code >= 0xF900 && code <= 0xFAFF);   // CJK compatibility ideographs
     }
 
     /**
@@ -1990,6 +2015,10 @@ export class LinkerCache {
     // readyPromise this survives resetReady() swapping the promise, so the caller
     // reliably learns "the index is ready" and can refresh the open views.
     onReady?: () => void;
+    // Bumped whenever the prefix tree has been rebuilt (fully or for one
+    // note), so the editors' per-line scan caches know their matches may be
+    // stale.
+    scanGeneration = 0;
 
     constructor(public app: App, public settings: LinkerPluginSettings) {
         const { vault } = app;
@@ -2052,6 +2081,7 @@ export class LinkerCache {
         const full = force || !activeFile;
         void this.cache.updateTree(full ? undefined : [activeFile, this.activeFilePath])
             .then(() => {
+                this.scanGeneration++;
                 // Only a FULL build that really indexed files proves the index
                 // is complete. On a cold start the first full build can run
                 // while the vault has not listed its files yet (indexed === 0);

@@ -228,6 +228,25 @@ export class VirtualMatch {
     }
 
     /**
+     * Independent copy of this match. The render pass mutates matches (the
+     * own-note filter on heading lines, the "already linked" flags), so a cached
+     * scan result must never be handed out as-is. Ids only have to be unique
+     * within one render pass, which is why the caller assigns the new id.
+     */
+    clone(nextId: number): VirtualMatch {
+        const copy = new VirtualMatch(
+            nextId, this.originText, this.from, this.to, [...this.files], this.type,
+            this.isSubWord, this.settings, this.plugin, this.headerId,
+            this.isBoldContext, this.isItalicContext, this.isHighlightContext, this.isTripleStarContext,
+            this.isStrikethroughContext, this.isCommentContext, this.isInHeaderContext, this.isFuzzy,
+        );
+        this.fileHeaderIds.forEach((headerId, path) => copy.fileHeaderIds.set(path, headerId));
+        this.fileContextDistances.forEach((distance, path) => copy.fileContextDistances.set(path, distance));
+        copy.alreadyLinkedFiles = this.alreadyLinkedFiles;
+        return copy;
+    }
+
+    /**
      * Identities of the targets this match links to. A heading is its own
      * target: a glossary of ten headings in one note has to keep ten links
      * with "Only link once" on, even though they all live in the same file.
