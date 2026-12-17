@@ -892,9 +892,10 @@ class AutoLinkerPlugin implements PluginValue {
         // Math and code widgets cut the viewport into several visible ranges,
         // and one line can lie in more than one of them. Its matches are then
         // offered once per range; the RangeSetBuilder needs each exactly once
-        // and in ascending order, so a match is only added the first time.
-        let lastAddedLine = -1;
-        let lastAddedFrom = -1;
+        // and in ascending order, so a match is keyed by its place in the
+        // cached line. Keying by `from` instead dropped longer matches that
+        // START at the same position as a shorter one (家电零部件 vs 家电).
+        const addedMatches = new Set<string>();
         for (const { from, to } of scanRanges) {
             this.linkerCache.reset();
             const text = view.state.doc.sliceString(from, to);
@@ -928,12 +929,12 @@ class AutoLinkerPlugin implements PluginValue {
             for (let lineNumber = firstLineNumber; lineNumber <= lastLineNumber; lineNumber++) {
                 const cachedLine = this.lineScans.get(lineNumber);
                 if (cachedLine) {
-                    for (const stored of cachedLine) {
+                    for (const [index, stored] of cachedLine.entries()) {
                         if (stored.to <= from || stored.from >= to) continue;
-                        if (lineNumber === lastAddedLine && stored.from <= lastAddedFrom) continue;
+                        const key = `${lineNumber}:${index}`;
+                        if (addedMatches.has(key)) continue;
+                        addedMatches.add(key);
                         matches.push(stored.clone(id++));
-                        lastAddedLine = lineNumber;
-                        lastAddedFrom = stored.from;
                     }
                     continue;
                 }
@@ -1302,12 +1303,12 @@ class AutoLinkerPlugin implements PluginValue {
             }
                 const lineMatches = matches.splice(lineStartIndex);
                 this.lineScans.set(lineNumber, lineMatches.map((match) => match.clone(0)));
-                for (const match of lineMatches) {
+                for (const [index, match] of lineMatches.entries()) {
                     if (match.to <= from || match.from >= to) continue;
-                    if (lineNumber === lastAddedLine && match.from <= lastAddedFrom) continue;
+                    const key = `${lineNumber}:${index}`;
+                    if (addedMatches.has(key)) continue;
+                    addedMatches.add(key);
                     matches.push(match);
-                    lastAddedLine = lineNumber;
-                    lastAddedFrom = match.from;
                 }
                 }
             }

@@ -1,45 +1,19 @@
-# 1.24.38
+# 1.24.39
 
 ## 中文
 
-滚动卡顿修复：插件不再在每次视口变化时把可见文字整块重扫一遍。
+修复 1.24.38 引入的一个回归：**同一位置出现长短两个别名时，编辑视图只链了短的那个**（例如别名 `家电零部件` 和 `家电`，正文写 `家电零部件`，编辑视图变成 `[[家电]]零部件`，阅读视图正常）。
 
-- **按行缓存扫描结果**：滚动时反复重扫的其实是同一批行，现在一行只扫一次；编辑、切换笔记、改设置、索引更新都会让缓存失效，只重算受影响的区域。
-- **降低单字符开销**：中日韩字符、数字、标点不再每个字符走一次 Unicode 属性正则，也不再为每个字符分配数组和 Set；只有少见字符才回退到正则。
-- **同时修掉一个隐藏问题**：公式/代码块会把一行切成多段可见区域，同一行的匹配会被重复加入；现在同一条匹配只加一次。
-
-实测（1,600+ 笔记的库，同一篇笔记、同一滚法）：
-
-| 场景 | 改前 | 改后 |
-|---|---|---|
-| 普通笔记（6 个链接）脚本滚动 50 步 | 3 次约 70ms 卡顿 | **0 次** |
-| `常错的公式`（116KB，公式多）脚本滚动 60 步 | 3 次 92–96ms | 1–2 次 69–82ms（低于插件关闭时的 3 次 75–81ms） |
-| 普通笔记，真实鼠标 99 次滚轮 / 9900 像素 | — | 3 次 75–91ms，p95 帧间隔 17ms |
-| 单次重建 decoration 耗时（滚动时） | 18–45ms | 2–6ms |
-
-公式笔记剩余的少量卡顿来自 Obsidian 自身渲染公式（关闭插件时同样存在），不是本插件。
-
-- 48 条单元测试通过（新增词边界快速路径与 Unicode 正则的一致性检查）；`npx eslint .` 无报错。
-- 编辑视图、阅读视图、callout 的判定逻辑均未改动，只优化扫描方式。
+- 原因：1.24.38 为了让「滚动时按行缓存」在同一行被公式/代码块切成多段可见区域时只加入一次匹配，用「起始位置是否回退」来判断重复。但扫描结果在排序之前是**按结束位置**产出的：先产出 `家电`(0-2)，随后才产出 `家电零部件`(0-5)，后者起始位置不大于前者，就被当成重复丢掉了。结果最长匹配规则根本看不到它。
+- 修复：去重键改为「行号 + 该行内的条目序号」，只去掉真正的重复项；所有长度不同的候选都会进入原有的最长匹配过滤。
+- 实测（test 库）：`家电零部件` 在编辑视图和阅读视图都链成完整的 `家电零部件`；`家电`、`零部件` 单独出现时仍各自匹配；含数学公式把一行切成多段时，同一条匹配只出现一次；「只链一次」、callout、日文短词等回归用例与之前一致。
+- 48 条单元测试通过，`npx eslint .` 无报错。
 
 ## English
 
-Scrolling fix: the plugin no longer re-scans all visible text on every viewport change.
+Fixes a 1.24.38 regression: when a longer alias and a shorter one started at the same position (for example aliases `家电零部件` and `家电`, body text `家电零部件`), Live Preview linked only the shorter one (`[[家电]]零部件`) while the reading view was correct.
 
-- **Scan results are cached per line**: scrolling kept re-scanning the same visible lines; each line is now scanned once. Edits, note switches, settings changes and index updates invalidate the cache, so only the affected lines are recomputed.
-- **Cheaper per-character work**: Chinese/Japanese/Korean characters, digits and punctuation are decided by code point instead of a Unicode-property regex, and no array or set is allocated per character; only rare characters fall back to the regex.
-- **Also fixed a hidden problem**: math and code widgets cut a line into several visible ranges, and the same match was added once per range; each match is now added exactly once.
-
-Measured on a 1,600-note vault, same note and same scroll:
-
-| Case | Before | After |
-|---|---|---|
-| Ordinary note (6 links), scripted 50 steps | 3 stalls of ~70 ms | **0** |
-| `常错的公式` (116 KB, formula-heavy), scripted 60 steps | 3 stalls of 92-96 ms | 1-2 of 69-82 ms (below the 3 x 75-81 ms seen with the plugin disabled) |
-| Ordinary note, real mouse wheel, 99 events / 9900 px | - | 3 stalls of 75-91 ms, p95 frame gap 17 ms |
-| Decoration rebuild time while scrolling | 18-45 ms | 2-6 ms |
-
-The remaining stalls on the formula note come from Obsidian rendering the math itself (the same stalls happen with the plugin disabled).
-
-- 48 unit tests pass (new: the fast word-boundary path agrees with the Unicode regex); `npx eslint .` is clean.
-- No change to the editor, reading view or callout matching logic - only to how the scan is performed.
+- Cause: the 1.24.38 per-line scan cache deduplicated matches across the visible ranges of one line by comparing start positions. Scan results arrive ordered by END position: `家电` (0-2) is emitted before `家电零部件` (0-5), so the longer match looked like a repeat and was dropped before the longest-match filter could see it.
+- Fix: duplicates are keyed by line number plus the item's index in that line, so only true repeats are removed and all candidates reach the longest-match filter.
+- Verified in the test vault: `家电零部件` links as the full alias in both views; `家电` and `零部件` on their own still match; a line split into several visible ranges by math still adds each match once; "Only link once", callouts and short Japanese keywords behave as before.
+- 48 unit tests pass; `npx eslint .` is clean.
