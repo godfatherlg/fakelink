@@ -1,4 +1,5 @@
 import { App, MarkdownView, Modal, Notice, Setting, TFile, FuzzySuggestModal } from 'obsidian';
+import type { FuzzyMatch } from 'obsidian';
 import { LinkerPluginSettings } from '../main';
 import { LinkerCache, PrefixTree, MatchType, hasExcludedExtension, scoreFuzzyWindow } from '../linker/linkerCache';
 import { VirtualMatch } from '../linker/virtualLinkDom';
@@ -642,7 +643,7 @@ export class BatchConvertFilesModal extends Modal {
 
         const pickBtn = pickerBar.createEl('button', { text: t('Choose notes...'), cls: 'mod-cta' });
         pickBtn.onclick = () => {
-            const picker = new FileMultiSuggestModal(this.app);
+            const picker = new FileMultiSuggestModal(this.app, this.selectedFiles);
             picker.onChoose((files) => {
                 this.selectedFiles = files;
                 this.renderSelected(contentEl);
@@ -742,9 +743,17 @@ export class BatchConvertFilesModal extends Modal {
 }
 
 /** Multi-select file picker using Obsidian's fuzzy suggest. */
-class FileMultiSuggestModal extends FuzzySuggestModal<TFile> {
-    private chosen: TFile[] = [];
+export class FileMultiSuggestModal extends FuzzySuggestModal<TFile> {
+    private chosen: TFile[];
     private cb: (files: TFile[]) => void = () => {};
+
+    constructor(app: App, initial: TFile[] = []) {
+        super(app);
+        // Keep notes picked in an earlier session: "Choose notes..." used to
+        // open an empty picker with no memory, so the second pick replaced the
+        // first one instead of adding to it.
+        this.chosen = [...initial];
+    }
 
     getItems(): TFile[] {
         return this.app.vault.getMarkdownFiles();
@@ -758,7 +767,16 @@ class FileMultiSuggestModal extends FuzzySuggestModal<TFile> {
         this.cb = cb;
     }
 
-    onChooseItem(file: TFile): void {
+    // SuggestModal.selectSuggestion closes the modal BEFORE calling
+    // onChooseSuggestion, so keeping the picker open means overriding this
+    // hook instead. Several notes can then be picked in one session; Esc
+    // closes the picker and leaves the accumulated selection in the modal
+    // underneath.
+    selectSuggestion(item: FuzzyMatch<TFile>, evt: MouseEvent | KeyboardEvent): void {
+        this.onChooseSuggestion(item, evt);
+    }
+
+    onChooseItem(file: TFile, _evt?: MouseEvent | KeyboardEvent): void {
         if (!this.chosen.includes(file)) this.chosen.push(file);
         new Notice(t('Added: {path} ({n} total)').replace('{path}', file.path).replace('{n}', String(this.chosen.length)));
         this.cb([...this.chosen]);
