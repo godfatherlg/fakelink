@@ -506,7 +506,7 @@ export class BatchConvertModal extends Modal {
             return;
         }
         if (!this.settings.linkerActivated) {
-            contentEl.createEl('p', { text: t('Virtual links are currently disabled. Enable them in the settings before running the batch conversion.') });
+            contentEl.createEl('p', { text: t('Virtual links are disabled. Enable them in settings before batch conversion.') });
             return;
         }
 
@@ -571,7 +571,7 @@ export class BatchConvertModal extends Modal {
                 .setName(item.displayText)
                 .setDesc(
                     item.multipleTargets
-                        ? t('Multiple targets - will convert to the first target')
+                        ? t('Multiple targets — converts to the first target')
                         : item.replacement
                 );
             const defaultOn = !(item.multipleTargets && this.settings.skipMultipleTargets);
@@ -599,7 +599,7 @@ export class BatchConvertModal extends Modal {
         const editor = view?.editor ?? null;
         if (!editor) return;
         if (view?.file && this.sourcePath && view.file.path !== this.sourcePath) {
-            new Notice(t('The note changed while the dialog was open. Please run the command again.'));
+            new Notice(t('The note changed while the dialog was open. Run the command again.'));
             return;
         }
 
@@ -768,7 +768,7 @@ export class BatchConvertFilesModal extends Modal {
             return;
         }
         if (!this.settings.linkerActivated) {
-            new Notice(t('Virtual links are currently disabled. Enable them in the settings first.'));
+            new Notice(t('Virtual links are disabled. Enable them in the settings first.'));
             return;
         }
 
@@ -819,12 +819,12 @@ export class BatchConvertFilesModal extends Modal {
         }
 
         if (errors.length > 0) {
-            new Notice(t('Done. {n} links converted ({errors} files failed, see the console).')
+            new Notice(t('Converted {n} links; {errors} files failed (see console).')
                 .replace('{n}', String(totalApplied))
                 .replace('{errors}', String(errors.length)));
             console.error('Batch convert files errors:', errors);
         } else {
-            new Notice(t('Done. Converted {n} virtual links across {files} notes.')
+            new Notice(t('Converted {n} virtual links across {files} notes.')
                 .replace('{n}', String(totalApplied))
                 .replace('{files}', String(targets.length)));
         }

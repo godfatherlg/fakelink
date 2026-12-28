@@ -407,7 +407,7 @@ export class VirtualMatch {
             // The term DID match — there are simply too many targets, so no link is
             // rendered. Keep the line visually quiet (that is the point of the
             // threshold) but explain it on hover, so it does not look like a bug.
-            const tip = t('Matched {count} notes, over the hide limit ({limit}) — no virtual link is shown');
+            const tip = t('Matched {count} notes, over hide limit ({limit}); no link shown');
             emptySpan.setAttribute('title', tip
                 .replace('{count}', String(this.files.length))
                 .replace('{limit}', String(this.settings.maxReferencesToHideLink)));
@@ -900,7 +900,7 @@ export class VirtualMatch {
                 if (overflowCount > 0) {
                     const overflow = createDetached('span');
                     overflow.textContent = '|...';
-                    overflow.setAttribute('title', t('{count} more reference(s)').replace('{count}', String(overflowCount)));
+                    overflow.setAttribute('title', t('{count} more references').replace('{count}', String(overflowCount)));
                     spanReferences.appendChild(overflow);
                 }
                 const bracket = createDetached('span');
@@ -928,7 +928,7 @@ export class VirtualMatch {
         if (!this.settings.alwaysShowMultipleReferences) {
             spanIndicator.classList.add('multiple-files-references');
         }
-        spanIndicator.setAttribute('title', t('{count} more reference(s)').replace('{count}', String(hiddenCount)));
+        spanIndicator.setAttribute('title', t('{count} more references').replace('{count}', String(hiddenCount)));
         return spanIndicator;
     }
 

@@ -1266,7 +1266,7 @@ export default class LinkerPlugin extends Plugin {
     private registerCommands(): void {
         this.addCommand({
             id: 'toggle-virtual-linker',
-            name: t('Toggle virtual linker'),
+            name: t('Toggle virtual links'),
             callback: () => {
                 void this.updateSettings({ linkerActivated: !this.settings.linkerActivated });
                 this.updateManager.update();
@@ -1275,7 +1275,7 @@ export default class LinkerPlugin extends Plugin {
 
         this.addCommand({
             id: 'toggle-header-marker',
-            name: t('Toggle header marker symbol'),
+            name: t('Toggle heading lock symbol'),
             callback: () => {
                 void this.updateSettings({ headerAutoAppendSuffix: !this.settings.headerAutoAppendSuffix });
             }
@@ -1283,14 +1283,14 @@ export default class LinkerPlugin extends Plugin {
 
         this.addCommand({
             id: 'convert-selected-virtual-links',
-            name: t('Convert all virtual links in selection to real links'),
+            name: t('Convert virtual links in selection to real links'),
             editorCallback: (editor: Editor, view: MarkdownView) => {
                 if (!editor.somethingSelected()) {
                     new Notice(t('Select some text first, then run this command.'));
                     return;
                 }
                 if (!this.settings.linkerActivated) {
-                    new Notice(t('Virtual links are currently disabled. Enable them in the settings first.'));
+                    new Notice(t('Virtual links are disabled. Enable them in the settings first.'));
                     return;
                 }
                 const fromPos = editor.getCursor('from');
@@ -1313,7 +1313,7 @@ export default class LinkerPlugin extends Plugin {
         // preview list so the user can uncheck any they want to keep virtual.
         this.addCommand({
             id: 'convert-all-virtual-links-preview',
-            name: t('Convert all virtual links in note to real links (preview)'),
+            name: t('Convert virtual links in note to real links (preview)'),
             editorCallback: (editor: Editor, view: MarkdownView) => {
                 const modal = new BatchConvertModal(this.app, this.settings, this, null, view);
                 modal.open();
@@ -1323,7 +1323,7 @@ export default class LinkerPlugin extends Plugin {
         // Convert virtual links across MULTIPLE notes, chosen by the user.
         this.addCommand({
             id: 'convert-multiple-files-virtual-links',
-            name: t('Convert all virtual links in multiple notes to real links'),
+            name: t('Convert virtual links in multiple notes to real links'),
             callback: () => {
                 const modal = new BatchConvertFilesModal(this.app, this.settings, this);
                 modal.open();
@@ -1570,7 +1570,7 @@ export default class LinkerPlugin extends Plugin {
             try {
                 await this.saveData(settingsToSave);
             } catch {
-                new Notice(t('Failed to save settings. The change may be lost when Obsidian reloads.'));
+                new Notice(t('Failed to save settings. Changes may be lost after reload; please retry.'));
             }
         }
     }

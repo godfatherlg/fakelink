@@ -31,7 +31,7 @@ export class WhatsNewModal extends Modal {
         const { contentEl } = this;
         contentEl.empty();
         contentEl.addClass('fakelink-whats-new');
-        contentEl.createEl('h2', { text: `${t('What is new')} · ${this.version}` });
+        contentEl.createEl('h2', { text: `${t('What\'s new')} · ${this.version}` });
 
         const list = contentEl.createEl('ul');
         list.addClass('fakelink-whats-new-list');
@@ -40,7 +40,7 @@ export class WhatsNewModal extends Modal {
         }
 
         new Setting(contentEl).addButton((b) => b
-            .setButtonText(t('See the full release notes'))
+            .setButtonText(t('See full release notes'))
             .setCta()
             .onClick(() => {
                 window.open(`https://github.com/godfatherlg/fakelink/releases/tag/${this.version}`, '_blank');
