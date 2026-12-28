@@ -406,5 +406,30 @@ test('the fast boundary check agrees with the Unicode regex', () => {
 });
 
 console.log('');
+console.log('fenced code blocks');
+
+const { buildExcludedIntervals } = await loadTs('linker/excludedIntervals.ts');
+const isExcluded = (text, word, from = 0) => {
+    const index = text.indexOf(word, from);
+    assert.ok(index >= 0, `missing ${word}`);
+    return buildExcludedIntervals(text).search([index, index + word.length - 1]).length > 0;
+};
+
+test('content of fenced code blocks is excluded', () => {
+    const closed = 'before git\n```js\nconst git = 1;\n```\nafter git';
+    assert.equal(isExcluded(closed, 'git'), false);
+    assert.equal(isExcluded(closed, 'git', closed.indexOf('const')), true);
+    assert.equal(isExcluded(closed, 'git', closed.indexOf('after')), false);
+    const tilde = '~~~\nsee git\n~~~\nsee git';
+    assert.equal(isExcluded(tilde, 'git'), true);
+    assert.equal(isExcluded(tilde, 'git', tilde.lastIndexOf('git')), false);
+    const indented = '  ```\n  git inside\n  ```\n  git outside';
+    assert.equal(isExcluded(indented, 'git'), true);
+    assert.equal(isExcluded(indented, 'git', indented.lastIndexOf('git')), false);
+    const unclosed = 'intro\n```\ngit inside';
+    assert.equal(isExcluded(unclosed, 'git'), true);
+});
+
+console.log('');
 console.log(`${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);

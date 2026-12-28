@@ -122,14 +122,24 @@ export function buildExcludedIntervals(text: string): IntervalTree {
     return tree;
 }
 
-/** Find the line start of a closing fence (>=minLen of the same char). */
+/** Find the line text position of a closing fence (>=minLen of the same char).
+ *  `from` sits just after the opening fence run, so scanning starts on the NEXT
+ *  line; checking the opening line itself matched the opener as its own closer
+ *  and left the whole fenced block outside the excluded intervals. */
 function findClosingFence(text: string, from: number, ch: string, minLen: number): number {
-    let i = from;
+    const lineStart = text.indexOf('\n', from);
+    if (lineStart === -1) return -1;
+    let i = lineStart + 1;
     while (i < text.length) {
-        const lineStart = text.lastIndexOf('\n', i - 1) + 1;
-        let j = lineStart;
-        while (j < text.length && text[j] === ch) j++;
-        if (j - lineStart >= minLen) return lineStart;
+        let j = i;
+        while (j < text.length && (text[j] === ' ' || text[j] === '\t')) j++;
+        let k = j;
+        while (k < text.length && text[k] === ch) k++;
+        if (k - j >= minLen) {
+            let rest = k;
+            while (rest < text.length && (text[rest] === ' ' || text[rest] === '\t' || text[rest] === '\r')) rest++;
+            if (rest === text.length || text[rest] === '\n') return j;
+        }
         const next = text.indexOf('\n', i);
         if (next === -1) return -1;
         i = next + 1;
