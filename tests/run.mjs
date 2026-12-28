@@ -27,6 +27,7 @@ const {
     isFirstOccurrence,
     lineStartOffset,
 } = await loadTs('linker/firstOccurrence.ts');
+const { refreshLivePreviewBlocks } = await loadTs('linker/renderedBlocks.ts');
 
 console.log('stemmer');
 
@@ -403,6 +404,49 @@ test('the fast boundary check agrees with the Unicode regex', () => {
     for (const char of sample) {
         assert.equal(PrefixTree.checkWordBoundary(char), reference.test(char), `mismatch for ${char}`);
     }
+});
+
+console.log('');
+console.log('rendered live preview blocks refresh');
+
+function makeRenderedBlock(connected, insideEditor) {
+    return {
+        containerEl: {
+            isConnected: connected,
+            closest: (selector) => (selector === '.cm-editor' && insideEditor ? {} : null),
+        },
+        refreshed: 0,
+        refresh() {
+            this.refreshed++;
+        },
+    };
+}
+
+test('a rendered block inside a live editor is refreshed', () => {
+    const block = makeRenderedBlock(true, true);
+    refreshLivePreviewBlocks([block]);
+    assert.equal(block.refreshed, 1);
+});
+
+test('a reading-view block is left for the preview rerender', () => {
+    const block = makeRenderedBlock(true, false);
+    refreshLivePreviewBlocks([block]);
+    assert.equal(block.refreshed, 0);
+});
+
+test('a detached block is skipped', () => {
+    const block = makeRenderedBlock(false, true);
+    refreshLivePreviewBlocks([block]);
+    assert.equal(block.refreshed, 0);
+});
+
+test('only live editor blocks are refreshed from a mixed set', () => {
+    const live = makeRenderedBlock(true, true);
+    const reading = makeRenderedBlock(true, false);
+    const detached = makeRenderedBlock(false, true);
+    const liveTwo = makeRenderedBlock(true, true);
+    refreshLivePreviewBlocks([live, reading, detached, liveTwo]);
+    assert.deepEqual([live.refreshed, reading.refreshed, detached.refreshed, liveTwo.refreshed], [1, 0, 0, 1]);
 });
 
 console.log('');

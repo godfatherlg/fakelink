@@ -1086,6 +1086,11 @@ export default class LinkerPlugin extends Plugin {
     private registerIndexWatchers(): void {
         // Set callback to update the cache when the settings are changed
         this.updateManager.registerCallback((rebuildIndex) => {
+            // Live Preview tables and callouts keep their rendered cells in the
+            // DOM; the live-linker refresh does not touch them, so re-render
+            // their links here whenever settings or the index change (e.g. an
+            // excluded keyword or file must disappear without an edit).
+            GlossaryLinker.refreshRenderedBlocks();
             if (!rebuildIndex) {
                 // An appearance-only change: the open views re-render through
                 // their own callbacks, but re-indexing the whole vault for a

@@ -13,6 +13,7 @@ import {
     lineStartOffset,
 } from './firstOccurrence';
 import type { FirstOccurrenceContext } from './firstOccurrence';
+import { refreshLivePreviewBlocks } from './renderedBlocks';
 
 // Import LinkerPlugin type - using require to avoid circular dependency
 type LinkerPluginType = import('../main').default;
@@ -65,6 +66,21 @@ export class GlossaryLinker extends MarkdownRenderChild {
         linkedFiles: Set<TFile>;
         explicitlyLinkedFiles: Set<TFile>;
     }>();
+
+    // Rendered blocks that are still mounted. Live Preview tables and callouts
+    // keep their rendered DOM across settings changes, so these need an
+    // explicit re-render (see refreshRenderedBlocks).
+    private static liveInstances = new Set<GlossaryLinker>();
+
+    /** Re-render rendered-markdown blocks inside Live Preview editors. */
+    static refreshRenderedBlocks(): void {
+        for (const linker of Array.from(GlossaryLinker.liveInstances)) {
+            if (!linker.containerEl?.isConnected) {
+                GlossaryLinker.liveInstances.delete(linker);
+            }
+        }
+        refreshLivePreviewBlocks(GlossaryLinker.liveInstances);
+    }
 
     /** Returns the shared sets for this note, resetting them when stale. */
     private sharedFor(sourcePath: string) {
@@ -163,7 +179,18 @@ export class GlossaryLinker extends MarkdownRenderChild {
 
         this.linkerCache = LinkerCache.getInstance(app, settings);
 
+        GlossaryLinker.liveInstances.add(this);
+        this.register(() => {
+            GlossaryLinker.liveInstances.delete(this);
+        });
         this.load();
+    }
+
+    /** Rebuild this block's links from its current text and settings. */
+    refresh(): void {
+        this.clearExistingLinks();
+        this.contextPrefixCache.clear();
+        this.onload();
     }
 
 
