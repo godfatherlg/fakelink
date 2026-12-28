@@ -10,6 +10,7 @@ import { VirtualMatch, isInTableCellEditor, attachTableCellContextMenu, isLinkin
 import { parseInternalLinkSyntax } from './virtualLinkMatch';
 import { effectiveScopes, isVisibleInScope, realLinkTargets, resolveScopeConfig } from './scope';
 import { buildFirstOccurrenceContext, isFirstOccurrence } from './firstOccurrence';
+import { occurrenceContext, isIgnoredOccurrence } from './ignoredOccurrences';
 import type { FirstOccurrenceContext } from './firstOccurrence';
 
 // Import LinkerPlugin type - using require to avoid circular dependency
@@ -1491,6 +1492,16 @@ class AutoLinkerPlugin implements PluginValue {
             // render pass. Per-render counting made "once" mean "once per
             // screenful": two occurrences a few screens apart were both linked,
             // and scrolling made links appear and disappear.
+            // "Ignore this occurrence": drop matches the user turned off from
+            // the context menu before only-link-once claims their target.
+            if (mappedFile && (this.settings.ignoredOccurrences?.length ?? 0) > 0
+                && this.settings.ignoredOccurrences.some((record) => record.path === mappedFile.path)) {
+                const docText = view.state.doc.toString();
+                matches = matches.filter((addition) => {
+                    const context = occurrenceContext(docText, addition.from, addition.to);
+                    return !isIgnoredOccurrence(this.settings.ignoredOccurrences, mappedFile.path, addition.originText, context);
+                });
+            }
             if (this.settings.onlyLinkOnce) {
                 const doc = view.state.doc;
                 if (!this.firstOccurrenceCache || this.firstOccurrenceCache.doc !== doc) {

@@ -5,6 +5,7 @@ import { convertVirtualLinkToReal } from '../linker/convertLink';
 import { getVirtualLinkRawPath } from '../linker/virtualLinkMatch';
 import { LinkerCache } from '../linker/linkerCache';
 import { t } from './lang/helpers';
+import { addIgnoreOccurrenceMenuItem, hostMarkdownPath } from './ignoreOccurrence';
 
 // Import LinkerPlugin type - using require to avoid circular dependency
 type LinkerPluginType = import('../main').default;
@@ -125,6 +126,13 @@ export function addContextMenuItem(plugin: LinkerPluginType, menu: Menu, file: T
                             }
                         });
                 });
+
+                // `file` is the link TARGET for a virtual link menu; the note
+                // that owns the occurrence is the pane containing the element.
+                const hostPath = hostMarkdownPath(app, linkElement) || (file instanceof TFile ? file.path : '');
+                if (hostPath) {
+                    addIgnoreOccurrenceMenuItem(menu, plugin, linkElement, hostPath, linkElement.getAttribute('origin-text') || '');
+                }
 
                 // Show intelligent conversion options based on context
                 // Regular context - show standard conversion

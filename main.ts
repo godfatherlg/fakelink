@@ -12,6 +12,7 @@ import { WhatsNewModal, WHATS_NEW_VERSION } from './src/whatsNew';
 import { copyLineUri, jumpToLine, openFileOnly } from './src/lineJump';
 import { addContextMenuItem, registerContextMenuEventCapture } from './src/contextMenu';
 import { registerEmbedReservation } from './src/embedReserve';
+import type { IgnoredOccurrence } from './linker/ignoredOccurrences';
 
 // Only one centring loop may run per editor. The caller (keepAligned) requests
 // again each time a miss exceeds the tolerance; if every request started a new
@@ -96,6 +97,7 @@ export interface LinkerPluginSettings {
     maxReferencesToHideLink: number; // Hide link when total references exceed this
     alwaysShowMultipleReferences: boolean;
     excludedKeywords: string[]; // Keywords to exclude from virtual linking
+    ignoredOccurrences: IgnoredOccurrence[]; // Individual occurrences hidden from the context menu
     headerAutoAppendSuffix: boolean; // Auto-append suffix to new headers
     headerAutoAppendSymbol: string; // Symbol to append to headers
     headingSymbolWhitelist: string[]; // Symbols stripped from heading keywords
@@ -218,6 +220,7 @@ const DEFAULT_SETTINGS: LinkerPluginSettings = {
     maxReferencesToHideLink: 10,
     alwaysShowMultipleReferences: false,
     excludedKeywords: [],
+    ignoredOccurrences: [],
     headerAutoAppendSuffix: false,
     headerAutoAppendSymbol: '☱',
     headingSymbolWhitelist: [],

@@ -311,6 +311,7 @@ const zhCN: Record<string, string> = {
     'Open a Markdown note first, then run this command.': '请先打开一个 Markdown 笔记，再运行此命令。',
 
     'Add to excluded keywords': '加入排除关键词',
+    'Exclude this keyword here only': '仅本次排除该关键词',
     'Convert to real link': '转换为真实链接',
     'Exclude this file': '排除此文件',
     'Include this file': '包含此文件',

@@ -406,5 +406,35 @@ test('the fast boundary check agrees with the Unicode regex', () => {
 });
 
 console.log('');
+console.log('ignored occurrences');
+
+const { occurrenceContext, isIgnoredOccurrence } = await loadTs('linker/ignoredOccurrences.ts');
+
+test('source text and rendered text yield the same context', () => {
+    const source = 'see **xqzig** and xqzig now';
+    const rendered = 'see xqzig and xqzig now';
+    assert.deepEqual(occurrenceContext(source, 6, 11), occurrenceContext(rendered, 4, 9));
+    assert.deepEqual(
+        occurrenceContext(source, source.lastIndexOf('xqzig'), source.lastIndexOf('xqzig') + 5),
+        occurrenceContext(rendered, rendered.lastIndexOf('xqzig'), rendered.lastIndexOf('xqzig') + 5),
+    );
+});
+
+test('an ignored occurrence matches only its own context', () => {
+    const source = 'xqzig one, xqzig two';
+    const first = occurrenceContext(source, 0, 5);
+    const second = occurrenceContext(source, 11, 16);
+    const records = [{ path: 'note.md', text: 'xqzig', ...first }];
+    assert.equal(isIgnoredOccurrence(records, 'note.md', 'xqzig', first), true);
+    assert.equal(isIgnoredOccurrence(records, 'note.md', 'xqzig', second), false);
+});
+
+test('ignore records only apply to their own note', () => {
+    const ctx = occurrenceContext('xqzig here', 0, 5);
+    const records = [{ path: 'a.md', text: 'xqzig', ...ctx }];
+    assert.equal(isIgnoredOccurrence(records, 'b.md', 'xqzig', ctx), false);
+});
+
+console.log('');
 console.log(`${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);

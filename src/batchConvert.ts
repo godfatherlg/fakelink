@@ -5,6 +5,7 @@ import { VirtualMatch } from '../linker/virtualLinkDom';
 import { effectiveScopes, isVisibleInScope, realLinkTargets, resolveScopeConfig } from '../linker/scope';
 import { t } from './lang/helpers';
 import { buildExcludedIntervals } from '../linker/excludedIntervals';
+import { occurrenceContext, isIgnoredOccurrence } from '../linker/ignoredOccurrences';
 
 const EMPTY_PATH_SET: ReadonlySet<string> = new Set();
 
@@ -314,6 +315,14 @@ export function scanVirtualLinks(
 
     let sorted = VirtualMatch.sort(matches);
     sorted = VirtualMatch.filterOverlapping(sorted, settings.onlyLinkOnce);
+
+    // Drop occurrences the user chose to ignore from the context menu.
+    const ignoredHere = (settings.ignoredOccurrences ?? []).filter((record) => record.path === sourcePath);
+    if (ignoredHere.length > 0) {
+        sorted = sorted.filter((m) =>
+            !isIgnoredOccurrence(ignoredHere, sourcePath, m.originText, occurrenceContext(text, m.from, m.to))
+        );
+    }
 
     const items: BatchLinkItem[] = sorted.map((m) => {
         const multipleTargets = m.files.length > 1;

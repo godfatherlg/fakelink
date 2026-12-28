@@ -2,6 +2,7 @@ import { LinkerPluginSettings } from 'main';
 import { t } from '../src/lang/helpers';
 import { App, MarkdownView, Menu, TFile } from 'obsidian';
 import { convertVirtualLinkToReal } from './convertLink';
+import { addIgnoreOccurrenceMenuItem, hostMarkdownPath } from '../src/ignoreOccurrence';
 // The class lives in its own module now; it is imported back here because the
 // helpers below are typed against it (and re-exported so existing imports of
 // VirtualMatch from this file keep working).
@@ -937,6 +938,9 @@ export function attachTableCellContextMenu(span: HTMLElement, match: VirtualMatc
         const anchor = (hit && span.contains(hit)) ? hit : span.querySelector('.virtual-link-a');
 
         if (anchor) {
+            // Host note of the table cell: the markdown view that owns the span.
+            const ownerPath = hostMarkdownPath(match.plugin.app, span);
+            if (ownerPath) addIgnoreOccurrenceMenuItem(menu, match.plugin, anchor, ownerPath, match.originText);
             // Read the RAW path from data-href: the href attribute is
             // percent-encoded by the browser, so resolving from it failed for
             // paths with spaces/non-ASCII characters and the item silently
