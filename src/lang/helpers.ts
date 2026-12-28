@@ -355,6 +355,7 @@ const zhCN: Record<string, string> = {
     'Converted {n} links; {errors} files failed (see console).': '已转换 {n} 个链接，{errors} 个文件失败，详见控制台。',
     'Converted {n} virtual links across {files} notes.': '已在 {files} 篇笔记中转换 {n} 个虚拟链接。',
     'Added: {path} ({n} total)': '已添加 {path}（共 {n} 篇）',
+    'Select all': '全选',
 
     'Limit dictionary by folder': '按文件夹限定词库',
     'Notes in a range link only within the range, plus global notes and their real-link targets.': '同一范围内的笔记只链接同范围笔记、全局笔记及其真实链接目标。',

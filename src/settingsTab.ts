@@ -269,6 +269,7 @@ export class LinkerSettingTab extends PluginSettingTab {
     }
 
     getSettingDefinitions(): SettingDefinitionItem[] {
+        this.containerEl.addClass('fakelink-settings');
         const s = this.s;
         const adv = () => s.advancedSettings;
 

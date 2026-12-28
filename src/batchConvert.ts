@@ -1,4 +1,4 @@
-import { App, MarkdownView, Modal, Notice, Setting, TFile, TFolder, FuzzySuggestModal } from 'obsidian';
+import { App, MarkdownView, Modal, Notice, TFile, TFolder, FuzzySuggestModal } from 'obsidian';
 import { pathsInFolder } from '../linker/batchSelection';
 import type { FuzzyMatch } from 'obsidian';
 import { LinkerPluginSettings } from '../main';
@@ -496,6 +496,7 @@ export class BatchConvertModal extends Modal {
 
     onOpen() {
         const { contentEl } = this;
+        this.modalEl.addClass('batch-convert-note-modal');
         // Prefer the pane the command came from: getActiveViewOfType() is the
         // focused pane, which is a different note in a split layout.
         const view = this.view ?? this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -566,30 +567,31 @@ export class BatchConvertModal extends Modal {
 
         this.items.forEach((item, idx) => {
             const row = listEl.createDiv({ cls: 'batch-convert-row' });
-
-            const toggle = new Setting(row)
-                .setName(item.displayText)
-                .setDesc(
-                    item.multipleTargets
-                        ? t('Multiple targets — converts to the first target')
-                        : item.replacement
-                );
             const defaultOn = !(item.multipleTargets && this.settings.skipMultipleTargets);
-            toggle.addToggle((tc) =>
-                tc.setValue(defaultOn).onChange((v) => {
-                    this.enabled[idx] = v;
-                })
-            );
+            const label = row.createEl('label', { cls: 'batch-convert-row-main' });
+            const toggle = label.createEl('input', { type: 'checkbox', cls: 'batch-convert-toggle' });
+            toggle.checked = defaultOn;
+            toggle.onchange = () => {
+                this.enabled[idx] = toggle.checked;
+            };
+            const rowText = label.createDiv({ cls: 'batch-convert-row-text' });
+            rowText.createEl('span', { cls: 'batch-convert-keyword', text: item.displayText });
+            rowText.createEl('code', {
+                cls: 'batch-convert-replacement',
+                text: item.multipleTargets
+                    ? t('Multiple targets — converts to the first target')
+                    : item.replacement,
+            });
             this.enabled[idx] = defaultOn;
         });
 
         const buttonBar = contentEl.createDiv({ cls: 'batch-convert-buttons' });
 
-        const convertBtn = buttonBar.createEl('button', { text: t('Convert'), cls: 'mod-cta' });
-        convertBtn.onclick = () => this.convert();
-
         const cancelBtn = buttonBar.createEl('button', { text: t('Cancel') });
         cancelBtn.onclick = () => this.close();
+
+        const convertBtn = buttonBar.createEl('button', { text: t('Convert'), cls: 'mod-cta' });
+        convertBtn.onclick = () => this.convert();
     }
 
     private convert() {
@@ -660,6 +662,7 @@ export class BatchConvertFilesModal extends Modal {
             seen.add(file.path);
             this.files.push(file);
         }
+        this.files.sort((a, b) => a.path.localeCompare(b.path));
         this.checked = new Set(this.files.map((f) => f.path));
     }
 
@@ -671,11 +674,13 @@ export class BatchConvertFilesModal extends Modal {
             this.files.push(file);
             this.checked.add(file.path);
         }
+        this.files.sort((a, b) => a.path.localeCompare(b.path));
     }
 
     onOpen() {
         const { contentEl } = this;
         contentEl.empty();
+        this.modalEl.addClass('batch-convert-files-modal');
         contentEl.addClass('batch-convert-files-modal');
         contentEl.createEl('h2', { text: t('Convert virtual links in multiple notes') });
         const intro = this.scopeLabel
@@ -729,7 +734,9 @@ export class BatchConvertFilesModal extends Modal {
 
         const box = contentEl.createDiv({ cls: 'batch-selected-files' });
         const header = box.createDiv({ cls: 'batch-selected-header' });
-        const selectAll = header.createEl('input', { type: 'checkbox', cls: 'batch-select-all' });
+        const selectAllLabel = header.createEl('label', { cls: 'batch-select-all-label' });
+        const selectAll = selectAllLabel.createEl('input', { type: 'checkbox', cls: 'batch-select-all' });
+        selectAllLabel.createEl('span', { text: t('Select all') });
         selectAll.onchange = () => {
             if (selectAll.checked) this.files.forEach((f) => this.checked.add(f.path));
             else this.checked.clear();
@@ -757,7 +764,12 @@ export class BatchConvertFilesModal extends Modal {
                 cb.checked = !cb.checked;
                 applyToggle();
             };
-            row.createSpan({ cls: 'batch-selected-path', text: f.path });
+            const pathEl = row.createSpan({ cls: 'batch-selected-path' });
+            const slash = f.path.lastIndexOf('/');
+            if (slash >= 0) {
+                pathEl.createSpan({ cls: 'batch-selected-dir', text: f.path.slice(0, slash + 1) });
+            }
+            pathEl.createSpan({ cls: 'batch-selected-file', text: f.path.slice(slash + 1) });
         }
     }
 
