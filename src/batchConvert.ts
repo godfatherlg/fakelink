@@ -8,6 +8,7 @@ import { effectiveScopes, isVisibleInScope, realLinkTargets, resolveScopeConfig 
 import { t } from './lang/helpers';
 import { buildExcludedIntervals } from '../linker/excludedIntervals';
 import { occurrenceContext, isIgnoredOccurrence } from '../linker/ignoredOccurrences';
+import { escapeTableLinkPipes, isInTableRow } from '../linker/tableConversion';
 
 const EMPTY_PATH_SET: ReadonlySet<string> = new Set();
 
@@ -35,6 +36,7 @@ export interface BatchLinkItem {
     displayText: string;
     replacement: string;
     multipleTargets: boolean;
+    inTable: boolean;
 }
 
 /**
@@ -51,7 +53,8 @@ export function scanVirtualLinks(
     text: string,
     sourcePath: string,
     rangeFrom?: number,
-    rangeTo?: number
+    rangeTo?: number,
+    includeTables = false
 ): BatchLinkItem[] {
     const cache = LinkerCache.getInstance(app, settings);
     const cacheTree = cache.cache;
@@ -130,10 +133,9 @@ export function scanVirtualLinks(
                 // and existing links (one interval lookup).
                 if (excludedIntervals.search([nFrom, nTo]).length > 0) continue;
 
-                // Skip anything that lives inside a table row — converting
-                // virtual links in tables is unreliable and often mis-positions
-                // the result, so batch conversion leaves tables untouched.
-                if (isInTableRow(text, nFrom)) continue;
+                // Batch conversion of tables is unreliable and often
+                // mis-positions the result, so callers opt in explicitly.
+                if (!includeTables && isInTableRow(text, nFrom)) continue;
 
                 if (rangeFrom !== undefined && rangeTo !== undefined) {
                     if (nTo <= rangeFrom || nFrom >= rangeTo) continue;
@@ -210,7 +212,7 @@ export function scanVirtualLinks(
                         // requested selection.
                         isCovered: (checkFrom, checkTo) => {
                             if (excludedIntervals.search([checkFrom, checkTo]).length > 0) return true;
-                            if (isInTableRow(text, checkFrom)) return true;
+                            if (!includeTables && isInTableRow(text, checkFrom)) return true;
                             if (rangeFrom !== undefined && rangeTo !== undefined) {
                                 if (checkTo <= rangeFrom || checkFrom >= rangeTo) return true;
                             }
@@ -327,14 +329,16 @@ export function scanVirtualLinks(
     }
 
     const items: BatchLinkItem[] = sorted.map((m) => {
+        const inTable = isInTableRow(text, m.from);
         const multipleTargets = m.files.length > 1;
-        const replacement = buildReplacement(app, settings, m, sourcePath);
+        const replacement = buildReplacement(app, settings, m, sourcePath, inTable);
         return {
             from: m.from,
             to: m.to,
             displayText: m.originText,
             replacement,
             multipleTargets,
+            inTable,
         };
     });
 
@@ -346,7 +350,8 @@ function buildReplacement(
     app: App,
     settings: LinkerPluginSettings,
     match: VirtualMatch,
-    sourcePath: string
+    sourcePath: string,
+    inTable: boolean
 ): string {
     // Display order, not trie Set order: with several targets the user sees [1]
     // first, and that is the one the link must point at.
@@ -398,54 +403,28 @@ function buildReplacement(
         if (markdownStyle) {
             return `[${linkText}](${replacementTarget})`;
         }
-        const tableCell = isInTableText(text);
-        if (tableCell) {
-            const escapedText = linkText.replace(/[\\|]/g, '\\$&');
-            return `[[${replacementTarget}\\|${escapedText}]]`;
-        }
         return `[[${replacementTarget}|${linkText}]]`;
     };
 
+    let replacement: string;
     if (replacementPath === text && linkFormat === 'shortest') {
         // Same-named note and heading: link without a display name, but keep the
         // heading anchor and honour the link style (this used to hardcode [[...]]
         // and drop the anchor, so it pointed at the top of the note).
         const target = replacementPath + pathSuffix;
-        return useMarkdownLinks
+        replacement = useMarkdownLinks
             ? `[${text}](${target})`
             : `[[${target}]]`;
-    }
-    if (linkFormat === 'shortest') {
-        return createLink(shortestPath || absolutePath, text, useMarkdownLinks);
+    } else if (linkFormat === 'shortest') {
+        replacement = createLink(shortestPath || absolutePath, text, useMarkdownLinks);
     } else if (linkFormat === 'relative') {
-        return createLink(relativePath, text, useMarkdownLinks);
+        replacement = createLink(relativePath, text, useMarkdownLinks);
     } else {
-        return createLink(absolutePath, text, useMarkdownLinks);
+        replacement = createLink(absolutePath, text, useMarkdownLinks);
     }
-}
-
-/** Heuristic: a link text containing an unescaped pipe likely lives in a table. */
-function isInTableText(linkText: string): boolean {
-    return /(?<!\\)\|/.test(linkText);
-}
-
-function getLineRange(text: string, index: number): [number, number] {
-    const lineStart = text.lastIndexOf('\n', index - 1) + 1;
-    let lineEnd = text.indexOf('\n', index);
-    if (lineEnd === -1) lineEnd = text.length;
-    return [lineStart, lineEnd];
-}
-
-
-/** True when the matched word lies on a Markdown table row. Tables are prone
- *  to mis-positioned conversions, so batch conversion skips them entirely. */
-function isInTableRow(text: string, index: number): boolean {
-    const [lineStart, lineEnd] = getLineRange(text, index);
-    const line = text.slice(lineStart, lineEnd);
-    // Inside a fenced code block? leave it alone.
-    if (/^\s*(```|~~~)/.test(line)) return false;
-    // A table row is a line that contains an unescaped pipe.
-    return /(?<!\\)\|/.test(line);
+    // A pipe inside a Markdown table cell splits the row; wikilink aliases and
+    // markdown-link display text must escape it.
+    return inTable ? escapeTableLinkPipes(replacement) : replacement;
 }
 
 /** Apply replacements to a plain string (used for files not currently open in an editor). */
@@ -545,7 +524,8 @@ export class BatchConvertModal extends Modal {
             this.text,
             this.sourcePath,
             rangeFrom,
-            rangeTo
+            rangeTo,
+            this.settings.convertTableLinks
         );
         this.enabled = this.items.map(() => true);
 
@@ -586,13 +566,13 @@ export class BatchConvertModal extends Modal {
         const buttonBar = contentEl.createDiv({ cls: 'batch-convert-buttons' });
 
         const convertBtn = buttonBar.createEl('button', { text: t('Convert'), cls: 'mod-cta' });
-        convertBtn.onclick = () => this.convert();
+        convertBtn.onclick = () => { void this.convert(); };
 
         const cancelBtn = buttonBar.createEl('button', { text: t('Cancel') });
         cancelBtn.onclick = () => this.close();
     }
 
-    private convert() {
+    private async convert() {
         // The pane that was scanned. Re-resolving the active view here applied the
         // offsets to whatever note had focus by then.
         const view = this.view ?? this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -603,25 +583,33 @@ export class BatchConvertModal extends Modal {
             return;
         }
 
-        let applied = 0;
+        const currentDoc = editor.getValue();
+        const applicable: BatchLinkItem[] = [];
         for (let idx = 0; idx < this.items.length; idx++) {
             if (!this.enabled[idx]) continue;
             const item = this.items[idx];
-            const currentText = editor.getRange(
-                editor.offsetToPos(item.from),
-                editor.offsetToPos(item.to)
-            );
-            if (currentText !== item.displayText) continue;
-
-            editor.replaceRange(
-                item.replacement,
-                editor.offsetToPos(item.from),
-                editor.offsetToPos(item.to)
-            );
-            applied++;
+            if (currentDoc.slice(item.from, item.to) !== item.displayText) continue;
+            applicable.push(item);
         }
 
-        new Notice(t('Converted {n} virtual links to real links.').replace('{n}', String(applied)));
+        const file = view?.file ?? null;
+        if (file && applicable.some((item) => item.inTable)) {
+            // While a table cell is open for editing, editor.replaceRange is
+            // routed to the cell editor and offsets go out of range, so write
+            // table conversions through the vault (as single-link conversion does).
+            const newDoc = applyReplacementsToString(currentDoc, applicable);
+            await this.app.vault.modify(file, newDoc);
+        } else {
+            for (const item of applicable) {
+                editor.replaceRange(
+                    item.replacement,
+                    editor.offsetToPos(item.from),
+                    editor.offsetToPos(item.to)
+                );
+            }
+        }
+
+        new Notice(t('Converted {n} virtual links to real links.').replace('{n}', String(applicable.length)));
         this.close();
     }
 }
@@ -778,6 +766,8 @@ export class BatchConvertFilesModal extends Modal {
         for (const file of targets) {
             try {
                 const content = await this.app.vault.read(file);
+                // Multi-note / folder / vault batch conversion intentionally keeps
+                // skipping table rows.
                 const items = scanVirtualLinks(
                     this.app,
                     this.settings,

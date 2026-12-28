@@ -28,6 +28,7 @@ const {
     lineStartOffset,
 } = await loadTs('linker/firstOccurrence.ts');
 const { refreshLivePreviewBlocks } = await loadTs('linker/renderedBlocks.ts');
+const { isInTableRow, escapeTableLinkPipes } = await loadTs('linker/tableConversion.ts');
 
 console.log('stemmer');
 
@@ -580,6 +581,27 @@ test('a folder scope includes its own notes and nested notes only', () => {
     assert.deepEqual(pathsInFolder(paths, 'Work/'), ['Work/a.md', 'Work/sub/b.md']);
     assert.deepEqual(pathsInFolder(paths, 'Work\\sub'), ['Work/sub/b.md']);
     assert.deepEqual(pathsInFolder(paths, ''), paths);
+});
+
+console.log('');
+console.log('table link conversion helpers');
+
+test('a keyword on a Markdown table row is recognized', () => {
+    const text = '| A | B |\n| --- | --- |\n| Alpha | Beta |';
+    assert.equal(isInTableRow(text, text.indexOf('Alpha')), true);
+    assert.equal(isInTableRow(text, text.indexOf('A')), true);
+});
+
+test('a line without an unescaped pipe is not a table row', () => {
+    const text = 'Alpha and Beta\na \\| b';
+    assert.equal(isInTableRow(text, 0), false);
+    assert.equal(isInTableRow(text, text.indexOf('a \\|')), false);
+});
+
+test('pipes in a link written into a table cell are escaped', () => {
+    assert.equal(escapeTableLinkPipes('[[Alpha|Alpha]]'), '[[Alpha\\|Alpha]]');
+    assert.equal(escapeTableLinkPipes('[[Alpha]]'), '[[Alpha]]');
+    assert.equal(escapeTableLinkPipes('[Alpha](Alpha.md)'), '[Alpha](Alpha.md)');
 });
 
 console.log('');

@@ -621,6 +621,9 @@ export class LinkerSettingTab extends PluginSettingTab {
                 toggleDef(t('Skip links with multiple targets (batch convert)'), 'skipMultipleTargets', {
                     desc: t('When using "Convert all virtual links to real links (preview)", virtual links that point to more than one note are skipped so you can convert them one by one manually. When off, they are included but unchecked by default and only the first target is converted.'),
                 }),
+                toggleDef(t('Convert links inside tables'), 'convertTableLinks', {
+                    desc: t('Let the current-note preview, selection conversion and "Convert all links of this keyword" convert links in table cells. Multi-note, folder and vault batch conversion still skips tables.'),
+                }),
                 toggleDef(t('Use default link style for conversion'), 'useDefaultLinkStyleForConversion', {
                     desc: t('If toggled, the default link style will be used for the conversion of virtual links to real links.'),
                 }),

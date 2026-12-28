@@ -19,7 +19,7 @@ export async function convertKeywordInView(
     const sourcePath = file.path;
     const collect = (text: string) =>
         filterKeywordLinks(
-            scanVirtualLinks(app, settings, plugin, text, sourcePath),
+            scanVirtualLinks(app, settings, plugin, text, sourcePath, undefined, undefined, settings.convertTableLinks),
             keyword,
             settings.skipMultipleTargets
         );
@@ -28,9 +28,19 @@ export async function convertKeywordInView(
     // stays undoable and offsets use the live document text.
     if (view.getMode?.() === 'source' && view.editor) {
         const editor = view.editor;
-        const items = collect(editor.getValue());
+        const text = editor.getValue();
+        const items = collect(text);
         if (items.length === 0) {
             new Notice(t('No links of this keyword to convert in this document.'));
+            return;
+        }
+        if (items.some((item) => item.inTable)) {
+            // A table cell editor cannot take main-editor replaceRange offsets;
+            // write the whole converted note through the vault instead.
+            await app.vault.modify(file, applyReplacementsToString(text, items));
+            new Notice(
+                t('Converted {n} links of this keyword in this document.').replace('{n}', String(items.length))
+            );
             return;
         }
         let applied = 0;

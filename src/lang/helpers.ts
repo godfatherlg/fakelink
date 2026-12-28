@@ -140,6 +140,8 @@ const zhCN: Record<string, string> = {
     '{count} more reference(s)': '{count} 个更多引用',
     'Skip links with multiple targets (batch convert)': '批量转换时跳过多指向的链接',
     'When using "Convert all virtual links to real links (preview)", virtual links that point to more than one note are skipped so you can convert them one by one manually. When off, they are included but unchecked by default and only the first target is converted.': '使用「将笔记中所有虚拟链接转换为真实链接（预览）」时，指向多个笔记的虚拟链接会被跳过，方便你手动逐一转换。关闭后它们会包含在列表中，但默认不勾选，转换时仅取第一个目标。',
+    'Convert links inside tables': '转换表格内的链接',
+    'Let the current-note preview, selection conversion and "Convert all links of this keyword" convert links in table cells. Multi-note, folder and vault batch conversion still skips tables.': '允许当前笔记预览、选区转换和「转换本文档中所有该关键词链接」处理表格单元格中的链接；多篇笔记、文件夹和整库批量转换仍不处理表格。',
 
     'Match any part of a word': '匹配单词的任意部分',
     'When disabled, only complete word matches are linked. When enabled, any substring match will be linked. These matching options only affect space-separated scripts such as English; Chinese, Japanese and Korean always match as substrings.': '关闭时仅匹配完整单词，启用时任何子串匹配都会产生链接。这些匹配选项仅对空格分隔的文字（如英文）生效；中文、日文、韩文始终按子串匹配。',
