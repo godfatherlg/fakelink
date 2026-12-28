@@ -186,7 +186,7 @@ const zhCN: Record<string, string> = {
     'Tag to ignore file': '排除文件的标签',
     'Files with this tag are excluded from virtual linking.': '文件带此标签时排除出虚拟链接。',
     'Align heading (jump and preview)': '对齐标题（跳转与预览）',
-    'Center target headings after a jump and in hover previews. Off by default; fixes late-render drift.': '跳转后与悬浮预览中将目标标题居中；默认关闭，仅在延迟渲染把标题推走时纠正。',
+    'Center target headings after a jump and in hover previews. Off by default; fixes late-render drift.': '跳转或打开悬浮预览后，将目标标题对齐到中央；默认关闭，可减少延迟渲染造成的位置偏移。',
     'Exclude links to the current note': '排除指向当前笔记的链接',
     'If toggled, links to the note itself are excluded from the linker. Enabling "Allow virtual links in headers" also turns this on automatically.': '启用后，指向当前笔记自身的链接将被排除。开启「允许在标题中显示虚拟链接」时会自动开启此项。',
     'If toggled, links to the note itself are excluded from the linker. Enabling "Allow virtual links in headers" also turns this on automatically. While it is on, "Allow links to headers in the current note" has no effect.': '启用后，指向当前笔记自身的链接将被排除。开启「允许在标题中显示虚拟链接」时会自动开启此项。此项开启期间，「允许链接到当前笔记的标题」不生效。',
@@ -266,8 +266,8 @@ const zhCN: Record<string, string> = {
     'Relocate moved lines by text': '行链接按文本定位',
     'Line links also store target line text, so jumps survive line shifts. Older links use line numbers.': '复制的行链接会记录目标行文本，行号偏移后按文本找回该行；旧链接仍按行号跳转。',
     'Line jump wait limit (seconds)': '行跳转等待上限（秒）',
-    'Heading align watch window (seconds)': '标题对齐观察窗（秒）',
-    'Seconds to keep adjusting the heading after a jump or in preview as content above loads; then stops.': '跳转后与预览打开期间，标题上方内容高度变化时最多持续跟随的秒数，超时后停止。',
+    'Heading align watch window (seconds)': '标题对齐持续时长（秒）',
+    'Seconds to keep adjusting the heading after a jump or in preview as content above loads; then stops.': '跳转或打开预览后，标题上方内容加载引起位置变化时，继续对齐的最长时间；超时后停止。',
 
 
     'Max seconds to wait for the target file to render before placing the cursor; 0 means no wait.': '定位光标前等待目标文件渲染的最长时间（秒），0 表示不等待。',
