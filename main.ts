@@ -5,7 +5,7 @@ import { t } from './src/lang/helpers';
 import { GlossaryLinker } from './linker/readModeLinker';
 import { liveLinkerPlugin } from './linker/liveLinker';
 import { ExternalUpdateManager, LinkerCache } from 'linker/linkerCache';
-import { BatchConvertModal, BatchConvertFilesModal } from './src/batchConvert';
+import { BatchConvertModal, BatchConvertFilesModal, FolderSuggestModal, openFolderBatchConvert, openVaultBatchConvert } from './src/batchConvert';
 import { buildIndentBackground, createMathBusyWatcher, headingRowElement, patchDispatchClamp } from './linker/virtualLinkDom';
 import { LinkerSettingTab } from './src/settingsTab';
 import { WhatsNewModal, WHATS_NEW_VERSION } from './src/whatsNew';
@@ -1319,6 +1319,28 @@ export default class LinkerPlugin extends Plugin {
             callback: () => {
                 const modal = new BatchConvertFilesModal(this.app, this.settings, this);
                 modal.open();
+            }
+        });
+
+        // Convert virtual links in every note under one folder.
+        this.addCommand({
+            id: 'convert-folder-virtual-links',
+            name: t('Convert all virtual links in a folder to real links'),
+            callback: () => {
+                const picker = new FolderSuggestModal(this.app);
+                picker.onChoose((folder) => {
+                    openFolderBatchConvert(this.app, this.settings, this, folder);
+                });
+                picker.open();
+            }
+        });
+
+        // Convert virtual links in every note of the vault.
+        this.addCommand({
+            id: 'convert-vault-virtual-links',
+            name: t('Convert all virtual links in the entire vault to real links'),
+            callback: () => {
+                openVaultBatchConvert(this.app, this.settings, this);
             }
         });
     }

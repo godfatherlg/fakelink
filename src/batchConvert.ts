@@ -1,4 +1,5 @@
-import { App, MarkdownView, Modal, Notice, Setting, TFile, FuzzySuggestModal } from 'obsidian';
+import { App, MarkdownView, Modal, Notice, Setting, TFile, TFolder, FuzzySuggestModal } from 'obsidian';
+import { pathsInFolder } from '../linker/batchSelection';
 import type { FuzzyMatch } from 'obsidian';
 import { LinkerPluginSettings } from '../main';
 import { LinkerCache, PrefixTree, MatchType, hasExcludedExtension, scoreFuzzyWindow } from '../linker/linkerCache';
@@ -617,42 +618,100 @@ export class BatchConvertModal extends Modal {
 }
 
 /**
- * Modal that lets the user pick multiple notes from the vault, then converts
- * every virtual link in each of them to a real link (with a preview count).
+ * Convert every virtual link in a set of notes (picked from the search box,
+ * a folder, or the whole vault). Each candidate note has a checkbox so the
+ * list can be trimmed before running; all notes start checked.
  */
 export class BatchConvertFilesModal extends Modal {
-    private selectedFiles: TFile[] = [];
+    private files: TFile[] = [];
+    private checked = new Set<string>();
     private readonly settings: LinkerPluginSettings;
     private readonly plugin: LinkerPluginType | null;
+    private readonly scopeLabel: string;
 
-    constructor(app: App, settings: LinkerPluginSettings, plugin?: LinkerPluginType | null) {
+    constructor(
+        app: App,
+        settings: LinkerPluginSettings,
+        plugin?: LinkerPluginType | null,
+        files: TFile[] = [],
+        scopeLabel = ''
+    ) {
         super(app);
         this.settings = settings;
         this.plugin = plugin ?? null;
+        this.scopeLabel = scopeLabel;
+        this.replaceFiles(files);
+    }
+
+    private replaceFiles(files: TFile[]): void {
+        this.files = [];
+        const seen = new Set<string>();
+        for (const file of files) {
+            if (seen.has(file.path)) continue;
+            seen.add(file.path);
+            this.files.push(file);
+        }
+        this.checked = new Set(this.files.map((f) => f.path));
+    }
+
+    private addFiles(files: TFile[]): void {
+        const known = new Set(this.files.map((f) => f.path));
+        for (const file of files) {
+            if (known.has(file.path)) continue;
+            known.add(file.path);
+            this.files.push(file);
+            this.checked.add(file.path);
+        }
     }
 
     onOpen() {
         const { contentEl } = this;
         contentEl.empty();
+        contentEl.addClass('batch-convert-files-modal');
         contentEl.createEl('h2', { text: t('Convert virtual links in multiple notes') });
-        contentEl.createEl('p', {
-            text: t('Steps: 1) click "Choose notes..."; 2) click each note to process in the search box (you can pick several - the chosen ones are listed below); 3) click "Scan and convert" to convert every virtual link in each note (links inside tables are not processed).'),
-        });
+        const intro = this.scopeLabel
+            ? t('{scope}: check the notes to process, then click "Scan and convert". Links inside tables are not processed.')
+                .replace('{scope}', this.scopeLabel)
+            : t('Click "Choose notes..." to add notes, check the ones to process, then click "Scan and convert". Links inside tables are not processed.');
+        contentEl.createEl('p', { text: intro });
 
-        const pickerBar = contentEl.createDiv({ cls: 'batch-convert-buttons' });
-
-        const pickBtn = pickerBar.createEl('button', { text: t('Choose notes...'), cls: 'mod-cta' });
+        const buttonBar = contentEl.createDiv({ cls: 'batch-convert-buttons' });
+        const pickBtn = buttonBar.createEl('button', { text: t('Choose notes...') });
         pickBtn.onclick = () => {
-            const picker = new FileMultiSuggestModal(this.app, this.selectedFiles);
+            const picker = new FileMultiSuggestModal(this.app, this.files);
             picker.onChoose((files) => {
-                this.selectedFiles = files;
+                this.addFiles(files);
                 this.renderSelected(contentEl);
+                this.updateButtonState(contentEl);
             });
             picker.open();
         };
 
-        const scanBtn = pickerBar.createEl('button', { text: t('Scan and convert') });
-        scanBtn.onclick = () => this.scanAndConvert();
+        const scanBtn = buttonBar.createEl('button', {
+            text: t('Scan and convert'),
+            cls: 'mod-cta batch-scan-button',
+        });
+        scanBtn.onclick = () => void this.scanAndConvert();
+
+        this.renderSelected(contentEl);
+        this.updateButtonState(contentEl);
+    }
+
+    private updateButtonState(contentEl: HTMLElement): void {
+        const scanBtn = contentEl.querySelector<HTMLButtonElement>('.batch-scan-button');
+        if (scanBtn) scanBtn.disabled = this.checked.size === 0;
+        const countEl = contentEl.querySelector('.batch-selected-count');
+        if (countEl) {
+            countEl.setText(t('Selected {n} of {m} notes')
+                .replace('{n}', String(this.checked.size))
+                .replace('{m}', String(this.files.length)));
+        }
+        const selectAll = contentEl.querySelector<HTMLInputElement>('.batch-select-all');
+        if (selectAll) {
+            selectAll.checked = this.files.length > 0 && this.checked.size === this.files.length;
+            selectAll.indeterminate = this.checked.size > 0 && this.checked.size < this.files.length;
+            selectAll.disabled = this.files.length === 0;
+        }
     }
 
     private renderSelected(contentEl: HTMLElement) {
@@ -660,15 +719,42 @@ export class BatchConvertFilesModal extends Modal {
         if (existing) existing.remove();
 
         const box = contentEl.createDiv({ cls: 'batch-selected-files' });
-        box.createEl('p', { text: t('Selected {n} notes:').replace('{n}', String(this.selectedFiles.length)) });
-        const list = box.createEl('ul');
-        for (const f of this.selectedFiles) {
-            list.createEl('li', { text: f.path });
+        const header = box.createDiv({ cls: 'batch-selected-header' });
+        const selectAll = header.createEl('input', { type: 'checkbox', cls: 'batch-select-all' });
+        selectAll.onchange = () => {
+            if (selectAll.checked) this.files.forEach((f) => this.checked.add(f.path));
+            else this.checked.clear();
+            this.renderSelected(contentEl);
+            this.updateButtonState(contentEl);
+        };
+        header.createEl('span', { cls: 'batch-selected-count' });
+        if (this.files.length === 0) {
+            box.createEl('p', { cls: 'batch-empty', text: t('No notes selected yet.') });
+            return;
+        }
+        const list = box.createEl('ul', { cls: 'batch-selected-list' });
+        for (const f of this.files) {
+            const row = list.createEl('li', { cls: 'batch-selected-row' });
+            const cb = row.createEl('input', { type: 'checkbox' });
+            cb.checked = this.checked.has(f.path);
+            const applyToggle = () => {
+                if (cb.checked) this.checked.add(f.path);
+                else this.checked.delete(f.path);
+                this.updateButtonState(contentEl);
+            };
+            cb.onchange = applyToggle;
+            row.onclick = (event) => {
+                if (event.target === cb) return;
+                cb.checked = !cb.checked;
+                applyToggle();
+            };
+            row.createEl('span', { cls: 'batch-selected-path', text: f.path });
         }
     }
 
     private async scanAndConvert() {
-        if (this.selectedFiles.length === 0) {
+        const targets = this.files.filter((file) => this.checked.has(file.path));
+        if (targets.length === 0) {
             new Notice(t('Select at least one note first.'));
             return;
         }
@@ -680,7 +766,7 @@ export class BatchConvertFilesModal extends Modal {
         let totalApplied = 0;
         const errors: string[] = [];
 
-        for (const file of this.selectedFiles) {
+        for (const file of targets) {
             try {
                 const content = await this.app.vault.read(file);
                 const items = scanVirtualLinks(
@@ -731,15 +817,74 @@ export class BatchConvertFilesModal extends Modal {
         } else {
             new Notice(t('Done. Converted {n} virtual links across {files} notes.')
                 .replace('{n}', String(totalApplied))
-                .replace('{files}', String(this.selectedFiles.length)));
+                .replace('{files}', String(targets.length)));
         }
+        this.plugin?.updateManager.update();
         this.close();
     }
 
     onClose() {
-        this.selectedFiles = [];
+        this.files = [];
+        this.checked.clear();
         this.contentEl.empty();
     }
+}
+
+/** Folder picker for "Convert virtual links in a folder". */
+export class FolderSuggestModal extends FuzzySuggestModal<TFolder> {
+    private cb: (folder: TFolder) => void = () => {};
+
+    getItems(): TFolder[] {
+        return this.app.vault.getAllLoadedFiles().filter((f): f is TFolder => f instanceof TFolder);
+    }
+
+    getItemText(folder: TFolder): string {
+        return folder.path || '/';
+    }
+
+    onChoose(cb: (folder: TFolder) => void) {
+        this.cb = cb;
+    }
+
+    onChooseItem(folder: TFolder): void {
+        this.cb(folder);
+    }
+}
+
+/** Convert every virtual link under one folder. */
+export function openFolderBatchConvert(
+    app: App,
+    settings: LinkerPluginSettings,
+    plugin: LinkerPluginType | null,
+    folder: TFolder
+): void {
+    const all = app.vault.getMarkdownFiles();
+    const wanted = new Set(pathsInFolder(all.map((f) => f.path), folder.path));
+    const files = all.filter((f) => wanted.has(f.path));
+    const modal = new BatchConvertFilesModal(
+        app,
+        settings,
+        plugin,
+        files,
+        t('Folder: {name}').replace('{name}', folder.path || '/')
+    );
+    modal.open();
+}
+
+/** Convert every virtual link in the vault. */
+export function openVaultBatchConvert(
+    app: App,
+    settings: LinkerPluginSettings,
+    plugin: LinkerPluginType | null
+): void {
+    const modal = new BatchConvertFilesModal(
+        app,
+        settings,
+        plugin,
+        app.vault.getMarkdownFiles(),
+        t('Entire vault')
+    );
+    modal.open();
 }
 
 /** Multi-select file picker using Obsidian's fuzzy suggest. */

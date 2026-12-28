@@ -406,5 +406,18 @@ test('the fast boundary check agrees with the Unicode regex', () => {
 });
 
 console.log('');
+console.log('batch conversion folder scope');
+
+const { pathsInFolder } = await loadTs('linker/batchSelection.ts');
+
+test('a folder scope includes its own notes and nested notes only', () => {
+    const paths = ['Root.md', 'Work/a.md', 'Work/sub/b.md', 'Workplace/c.md', 'Life/d.md'];
+    assert.deepEqual(pathsInFolder(paths, 'Work'), ['Work/a.md', 'Work/sub/b.md']);
+    assert.deepEqual(pathsInFolder(paths, 'Work/'), ['Work/a.md', 'Work/sub/b.md']);
+    assert.deepEqual(pathsInFolder(paths, 'Work\\sub'), ['Work/sub/b.md']);
+    assert.deepEqual(pathsInFolder(paths, ''), paths);
+});
+
+console.log('');
 console.log(`${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);
