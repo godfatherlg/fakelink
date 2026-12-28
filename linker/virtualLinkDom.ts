@@ -3,6 +3,7 @@ import { t } from '../src/lang/helpers';
 import { App, MarkdownView, Menu, TFile } from 'obsidian';
 import { convertVirtualLinkToReal } from './convertLink';
 import { addIgnoreOccurrenceMenuItem, hostMarkdownPath } from '../src/ignoreOccurrence';
+import { addConvertKeywordMenuItem } from '../src/convertKeyword';
 // The class lives in its own module now; it is imported back here because the
 // helpers below are typed against it (and re-exported so existing imports of
 // VirtualMatch from this file keep working).
@@ -956,6 +957,7 @@ export function attachTableCellContextMenu(span: HTMLElement, match: VirtualMatc
                         });
                 });
             }
+            addConvertKeywordMenuItem(menu, match.plugin, anchor, match.originText);
         }
 
         // Unlock only when the menu actually closes. A 10s timer fallback used to

@@ -344,7 +344,7 @@ function locateInTableBlock(
  * The MarkdownView whose DOM contains the given element, or null when no pane
  * owns it (a hover popover, or a render detached from the workspace).
  */
-function findMarkdownViewForElement(el: Element, app: App): MarkdownView | null {
+export function findMarkdownViewForElement(el: Element, app: App): MarkdownView | null {
     for (const leaf of app.workspace.getLeavesOfType('markdown')) {
         const view = leaf.view as MarkdownView;
         if (view?.contentEl?.contains(el)) {

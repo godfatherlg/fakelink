@@ -317,6 +317,9 @@ const zhCN: Record<string, string> = {
 
     'Add to excluded keywords': '加入排除关键词',
     'Exclude this keyword here only': '仅本次排除该关键词',
+    'Convert all links of this keyword in this document': '转换本文档中所有该关键词链接',
+    'No links of this keyword to convert in this document.': '本文档中没有可转换的该关键词链接。',
+    'Converted {n} links of this keyword in this document.': '已转换本文档中 {n} 处该关键词链接。',
     'Convert to real link': '转换为真实链接',
     'Exclude this file': '排除此文件',
     'Include this file': '包含此文件',

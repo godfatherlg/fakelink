@@ -554,6 +554,22 @@ test('ignore records only apply to their own note', () => {
 });
 
 console.log('');
+console.log('keyword link selection');
+
+const { filterKeywordLinks } = await loadTs('linker/keywordLinks.ts');
+
+test('only links of the chosen keyword are selected', () => {
+    const items = [
+        { from: 30, displayText: 'xqzig', multipleTargets: false },
+        { from: 10, displayText: 'other', multipleTargets: false },
+        { from: 0, displayText: 'xqzig', multipleTargets: true },
+    ];
+    assert.deepEqual(filterKeywordLinks(items, 'xqzig', false).map((x) => x.from), [30, 0]);
+    assert.deepEqual(filterKeywordLinks(items, 'xqzig', true).map((x) => x.from), [30]);
+    assert.deepEqual(filterKeywordLinks(items, '', false), []);
+});
+
+console.log('');
 console.log('batch conversion folder scope');
 
 const { pathsInFolder } = await loadTs('linker/batchSelection.ts');
