@@ -406,5 +406,64 @@ test('the fast boundary check agrees with the Unicode regex', () => {
 });
 
 console.log('');
+console.log('bare URLs are never linked or converted');
+
+const { buildExcludedIntervals, findUrlRanges } = await loadTs('linker/excludedIntervals.ts');
+
+function urlRangeTexts(text) {
+    return findUrlRanges(text).map(([from, to]) => text.slice(from, to));
+}
+
+function isCovered(text, word, from = 0) {
+    const index = text.indexOf(word, from);
+    assert.ok(index >= 0, `missing ${word}`);
+    return buildExcludedIntervals(text).search([index, index + word.length - 1]).length > 0;
+}
+
+test('a keyword inside a bare www URL is excluded', () => {
+    const text = 'see www.github.com for details';
+    assert.deepEqual(urlRangeTexts(text), ['www.github.com']);
+    assert.equal(isCovered(text, 'git'), true);
+});
+
+test('a keyword inside a scheme URL path is excluded', () => {
+    const text = 'open https://example.com/wiki/配置 now';
+    assert.deepEqual(urlRangeTexts(text), ['https://example.com/wiki/配置']);
+    assert.equal(isCovered(text, '配置'), true);
+    assert.equal(isCovered(text, 'example'), true);
+});
+
+test('text after a URL is not part of the URL', () => {
+    // Regression: www.github.com inside a sentence turned into www.[[git]]hub.com.
+    const text = '见www.github.com的说明和 git';
+    assert.deepEqual(urlRangeTexts(text), ['www.github.com']);
+    assert.equal(isCovered(text, '说明'), false);
+    assert.equal(isCovered(text, 'git', text.indexOf('和')), false);
+});
+
+test('trailing sentence punctuation and brackets stay outside the URL', () => {
+    assert.deepEqual(urlRangeTexts('read (www.example.com). Then git.'), ['www.example.com']);
+    assert.deepEqual(urlRangeTexts('see https://example.com/a, then git'), ['https://example.com/a']);
+    // Balanced parentheses inside a URL are kept.
+    assert.deepEqual(urlRangeTexts('https://en.wikipedia.org/wiki/Foo_(bar) text'), ['https://en.wikipedia.org/wiki/Foo_(bar)']);
+});
+
+test('CJK punctuation ends a URL path', () => {
+    const text = '见https://example.com/wiki/配置，后面的 git 不排除';
+    assert.deepEqual(urlRangeTexts(text), ['https://example.com/wiki/配置']);
+    assert.equal(isCovered(text, '后面'), false);
+});
+
+test('ordinary text and mail-like fragments are not URLs', () => {
+    assert.deepEqual(findUrlRanges('no links here: git.hub and example.com'), []);
+});
+
+test('markdown link destinations remain excluded', () => {
+    const text = '[git](https://github.com/x) and git';
+    assert.equal(isCovered(text, 'git'), true);
+    assert.equal(isCovered(text.slice(text.indexOf(' and ')), 'git'), false);
+});
+
+console.log('');
 console.log(`${passed} passed, ${failures.length} failed`);
 if (failures.length > 0) process.exit(1);

@@ -13,6 +13,7 @@ import {
     lineStartOffset,
 } from './firstOccurrence';
 import type { FirstOccurrenceContext } from './firstOccurrence';
+import { findUrlRanges } from './excludedIntervals';
 
 // Import LinkerPlugin type - using require to avoid circular dependency
 type LinkerPluginType = import('../main').default;
@@ -175,10 +176,16 @@ export class GlossaryLinker extends MarkdownRenderChild {
     findInternalLinkSyntaxMatches(text: string, currentFile: TFile, startId: number): VirtualMatch[] {
         const matches: VirtualMatch[] = [];
         let id = startId;
+        const urlRanges = findUrlRanges(text);
         // Token parsing is shared with liveLinker via parseInternalLinkSyntax;
         // only the offset base differs (read-mode offsets are relative to the
         // current text node).
         for (const tok of parseInternalLinkSyntax(this.app, text, currentFile)) {
+            // A fragment of a URL path ("https://example.com/page#section") is
+            // not a bare internal link.
+            const tokFrom = tok.index + tok.prefixCut;
+            const tokTo = tok.index + tok.length;
+            if (urlRanges.some(([urlFrom, urlTo]) => tokFrom < urlTo && tokTo > urlFrom)) continue;
             matches.push(
                 new VirtualMatch(
                     id++,
@@ -787,6 +794,14 @@ export class GlossaryLinker extends MarkdownRenderChild {
                                 if (!excludedIntervalTree) excludedIntervalTree = new IntervalTree();
                                 // Closed interval vs. exclusive end (same fix as liveLinker).
                                 if (im.to > im.from) excludedIntervalTree.insert([im.from, im.to - 1]);
+                            }
+
+                            // Exclude bare URLs in the text node (same rule as
+                            // batch conversion and live preview): a keyword inside
+                            // www.github.com must not turn into www.[[git]]hub.com.
+                            for (const [urlFrom, urlTo] of findUrlRanges(text)) {
+                                if (!excludedIntervalTree) excludedIntervalTree = new IntervalTree();
+                                if (urlTo > urlFrom) excludedIntervalTree.insert([urlFrom, urlTo - 1]);
                             }
 
                             // Delete additions that links to already linked files
