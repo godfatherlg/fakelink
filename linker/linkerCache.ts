@@ -268,6 +268,9 @@ export class PrefixTree {
     fetcher: LinkerMetaInfoFetcher;
 
     _currentNodes: VisitedPrefixNode[] = [];
+    /** True when `_currentNodes` contains the root, i.e. a keyword may start at
+     *  the next character without waiting for a boundary. */
+    private _rootInCurrent = true;
 
     setIndexedFilePaths: Set<string> = new Set();
     mapIndexedFilePathsToUpdateTime: Map<string, number> = new Map();
@@ -1687,10 +1690,12 @@ export class PrefixTree {
         // boundary". The old default (false) made a whole word at the start of a
         // line look like a suffix, and the matchEndOfWords rule then dropped it.
         this._currentNodes = [new VisitedPrefixNode(this.root, true, true)];
+        this._rootInCurrent = true;
     }
 
     pushChar(char: string) {
         const newNodes: VisitedPrefixNode[] = [];
+        const rootWasInCurrent = this._rootInCurrent;
         const lower = char.toLowerCase();
         // Upper/lower case only exist for cased scripts. A Chinese character,
         // digit or punctuation mark is its own lowercase, and it used to be
@@ -1705,14 +1710,17 @@ export class PrefixTree {
         for (let variant = 0; variant < (cased ? 2 : 1); variant++) {
             const c = variant === 0 ? char : lower;
             const isBoundary = PrefixTree.checkWordBoundary(c);
+            const isUnspaced = UNSPACED_SCRIPT_RE.test(c);
             // An unspaced-script char (Han / kana / Hangul) must also start a new
             // match: those scripts have no word boundaries, so without this a
             // keyword buried mid-text ("牙痛" in "我牙痛了") is never scanned when
             // the boundary/prefix/suffix toggles are all off (issue #20 follow-up).
+            // A following spaced-script keyword also starts at a boundary: a CJK
+            // neighbour separates the English word even without a space ("见task note").
             if ((this.settings.matchAnyPartsOfWords || isBoundary || this.settings.matchEndOfWords
-                || UNSPACED_SCRIPT_RE.test(c))
+                || isUnspaced)
                 && !rootQueued) {
-                newNodes.push(new VisitedPrefixNode(this.root, true, isBoundary));
+                newNodes.push(new VisitedPrefixNode(this.root, true, isBoundary || isUnspaced));
                 rootQueued = true;
             }
 
@@ -1727,8 +1735,24 @@ export class PrefixTree {
                 newVisited.formattingDelta = node.formattingDelta;
                 newNodes.push(newVisited);
             }
+
+            // A CJK/kana/Hangul or punctuation character can start a keyword even
+            // when the previous character was Latin with no space ("abc牙痛",
+            // "abc笔记task", "abc《阿童木》"): the root was not queued after a
+            // non-boundary Latin letter, so let the root consume this character
+            // directly. This keeps CJK keywords and mixed CJK/Latin note names
+            // matching as substrings, and lets punctuation-led names start at the
+            // punctuation boundary.
+            if ((isUnspaced || isBoundary) && !rootWasInCurrent) {
+                const child = this.root.children.get(c);
+                if (child) {
+                    const newVisited = new VisitedPrefixNode(child, char === c, true);
+                    newNodes.push(newVisited);
+                }
+            }
         }
         this._currentNodes = newNodes;
+        this._rootInCurrent = rootQueued;
     }
 
     /**
@@ -1771,6 +1795,21 @@ export class PrefixTree {
         }
         if (PrefixTree.isCjkLetterCode(code)) return false;
         return PrefixTree.WORD_BOUNDARY_RE.test(char);
+    }
+
+    /**
+     * Whether `neighbor` is a word boundary for `matchedText`.
+     *
+     * Spaced-script keywords (English etc.) treat an adjacent CJK / kana /
+     * Hangul character as a boundary even without a space, because those
+     * scripts do not separate words with spaces ("见task note"). Unspaced-script
+     * keywords keep the plain boundary result, so their substring behaviour is
+     * unchanged.
+     */
+    static isWordBoundaryForMatch(matchedText: string, neighbor: string | undefined): boolean {
+        if (!neighbor) return true;
+        if (PrefixTree.checkWordBoundary(neighbor)) return true;
+        return !UNSPACED_SCRIPT_RE.test(matchedText) && UNSPACED_SCRIPT_RE.test(neighbor);
     }
 
     /** Letter blocks that make up most Chinese, Japanese and Korean text. */

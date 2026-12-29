@@ -156,6 +156,98 @@ test('an inner substring is rejected unless matchAnyPartsOfWords is on', () => {
     assert.equal(PrefixTree.shouldAcceptWordMatch(S(true, false, false), 'nit', false, false), true);
 });
 
+console.log('CJK and spaced-script word boundaries');
+
+function scanKeywordText(text, keyword) {
+    const settings = {
+        matchAnyPartsOfWords: false,
+        matchBeginningOfWords: false,
+        matchEndOfWords: false,
+        excludeLinksToOwnNote: false,
+        perNoteExcludeKeywords: false,
+        excludedKeywords: [],
+        enableFrontmatterExcludeList: false,
+        allowSameNoteHeaderLinks: false,
+        includeAliases: false,
+        includeHeaders: false,
+        linkerDirectories: [],
+        excludedDirectories: [],
+        includeAllFiles: true,
+        tagToIncludeFile: 'linker-include',
+        tagToExcludeFile: 'linker-exclude',
+        tagToIgnoreCase: 'linker-ignore-case',
+        tagToMatchCase: 'linker-match-case',
+        propertyNameToIgnoreCase: 'linker-ignore-case',
+        propertyNameToMatchCase: 'linker-match-case',
+        headerMatchSymbols: false,
+        headerMatchStartSymbol: '',
+        headerMatchEndSymbol: '',
+        headerMatchOnlyBetweenSymbols: false,
+        excludeLinksToRealLinkedFiles: false,
+    };
+    const app = {
+        workspace: { getActiveFile: () => null },
+        metadataCache: { getFileCache: () => null },
+    };
+    const tree = new PrefixTree(app, settings);
+    tree.addFileWithName(keyword, { path: `${keyword}.md`, basename: keyword }, false);
+    tree.resetSearch();
+    const matches = [];
+    for (let i = 0; i <= text.length; i++) {
+        const char = i < text.length ? text[i] : '\n';
+        const isBoundary = PrefixTree.checkWordBoundary(char);
+        if (isBoundary || tree.hasWordEnd()) {
+            for (const node of tree.getCurrentMatchNodes(i)) {
+                const endsAtBoundary = PrefixTree.isWordBoundaryForMatch(node.value, char);
+                if (PrefixTree.shouldAcceptWordMatch(
+                    settings, node.value, node.startsAtWordBoundary, endsAtBoundary
+                )) {
+                    matches.push(text.slice(node.start, node.end));
+                }
+            }
+        }
+        tree.pushChar(char);
+    }
+    return matches;
+}
+
+test('a spaced-script keyword links next to CJK without a space', () => {
+    assert.deepEqual(scanKeywordText('见task note', 'task note'), ['task note']);
+    assert.deepEqual(scanKeywordText('task note见', 'task note'), ['task note']);
+    assert.deepEqual(scanKeywordText('见 task note', 'task note'), ['task note']);
+    assert.deepEqual(scanKeywordText('xtask note', 'task note'), []);
+    assert.deepEqual(scanKeywordText('task notes', 'task note'), []);
+    assert.deepEqual(scanKeywordText('我牙痛了', '牙痛'), ['牙痛']);
+});
+
+test('the first-occurrence check treats CJK neighbours as word boundaries', () => {
+    const settings = S(false, false, false);
+    assert.equal(containsAcceptedOccurrence('见task note', 'task note', settings), true);
+    assert.equal(containsAcceptedOccurrence('task note见', 'task note', settings), true);
+    assert.equal(containsAcceptedOccurrence('xtask note', 'task note', settings), false);
+});
+
+test('mixed CJK/Latin note names keep CJK substring matching beside Latin text', () => {
+    assert.deepEqual(scanKeywordText('见task笔记', 'task笔记'), ['task笔记']);
+    assert.deepEqual(scanKeywordText('task笔记见', 'task笔记'), ['task笔记']);
+    assert.deepEqual(scanKeywordText('xtask笔记', 'task笔记'), []);
+    assert.deepEqual(scanKeywordText('abc笔记task', '笔记task'), ['笔记task']);
+    assert.deepEqual(scanKeywordText('见笔记task', '笔记task'), ['笔记task']);
+    assert.deepEqual(scanKeywordText('我看B站', 'B站'), ['B站']);
+    assert.deepEqual(scanKeywordText('abc牙痛', '牙痛'), ['牙痛']);
+    assert.deepEqual(scanKeywordText('见A7', 'A7'), ['A7']);
+    assert.deepEqual(scanKeywordText('A7见', 'A7'), ['A7']);
+    assert.deepEqual(scanKeywordText('xA7', 'A7'), []);
+    assert.deepEqual(scanKeywordText('A7x', 'A7'), []);
+    assert.deepEqual(scanKeywordText('abc《阿童木》', '《阿童木》'), ['《阿童木》']);
+    assert.deepEqual(scanKeywordText('abc《Test》', '《Test》'), ['《Test》']);
+    assert.deepEqual(scanKeywordText('看node.js 教程', 'node.js 教程'), ['node.js 教程']);
+    assert.deepEqual(scanKeywordText('看2.5次元的诱惑', '2.5次元的诱惑'), ['2.5次元的诱惑']);
+    assert.deepEqual(scanKeywordText('见C++ note', 'C++ note'), ['C++ note']);
+    assert.deepEqual(scanKeywordText('用C++写', 'C++'), ['C++']);
+    assert.deepEqual(scanKeywordText('C++x', 'C++'), []);
+});
+
 console.log('convertLink.relative');
 
 // Shared by both conversion paths (convertLink and batchConvert), so the
@@ -433,6 +525,49 @@ test('content of fenced code blocks is excluded', () => {
 });
 
 console.log('');
+console.log('inline math exclusion');
+
+test('an unmatched dollar sign does not exclude a later paragraph', () => {
+    // Regression: the lone "$" in format note paired with the first "$" of a
+    // later "$公式$" across many blocks, excluding most of the note from the
+    // conversion scan.
+    const text = 'price $ is literal\n\nplain git here\n\nformula $x$ and git after';
+    assert.equal(isExcluded(text, 'git', text.indexOf('plain')), false);
+    assert.equal(isExcluded(text, 'x', text.indexOf('formula')), true);
+    assert.equal(isExcluded(text, 'git', text.lastIndexOf('git')), false);
+});
+
+test('inline math follows Obsidian delimiter rules', () => {
+    const sameLine = 'see $x$ and git';
+    assert.equal(isExcluded(sameLine, 'x'), true);
+    assert.equal(isExcluded(sameLine, 'git'), false);
+    const spaced = 'a $ x$ b and git';
+    assert.equal(isExcluded(spaced, 'x'), false);
+    const escaped = 'cost \\$5 and $x$ end';
+    assert.equal(isExcluded(escaped, 'x'), true);
+    const multiLine = 'line $a +\nb$ tail git';
+    assert.equal(isExcluded(multiLine, 'a +'), true);
+});
+
+console.log('');
+console.log('inline code exclusion');
+
+test('an escaped backtick does not consume a later code span', () => {
+    const text = 'literal \\` then `target` stays code';
+    assert.equal(isExcluded(text, 'target'), true);
+});
+
+test('escaped backticks are literal text, not a code span', () => {
+    const text = 'write \\`target\\` as literal text';
+    assert.equal(isExcluded(text, 'target'), false);
+});
+
+test('an even backslash count leaves the backtick as a delimiter', () => {
+    const text = 'a \\\\`target` b';
+    assert.equal(isExcluded(text, 'target'), true);
+});
+
+console.log('');
 console.log('bare URLs are never linked or converted');
 
 function urlRangeTexts(text) {
@@ -559,15 +694,94 @@ console.log('keyword link selection');
 
 const { filterKeywordLinks } = await loadTs('linker/keywordLinks.ts');
 
-test('only links of the chosen keyword are selected', () => {
+test('all links of the chosen keyword are selected, including multi-target ones', () => {
     const items = [
         { from: 30, displayText: 'xqzig', multipleTargets: false },
         { from: 10, displayText: 'other', multipleTargets: false },
         { from: 0, displayText: 'xqzig', multipleTargets: true },
     ];
-    assert.deepEqual(filterKeywordLinks(items, 'xqzig', false).map((x) => x.from), [30, 0]);
-    assert.deepEqual(filterKeywordLinks(items, 'xqzig', true).map((x) => x.from), [30]);
-    assert.deepEqual(filterKeywordLinks(items, '', false), []);
+    // Multi-target links go through the target picker later instead of being
+    // dropped here.
+    assert.deepEqual(filterKeywordLinks(items, 'xqzig').map((x) => x.from), [30, 0]);
+    assert.deepEqual(filterKeywordLinks(items, ''), []);
+});
+
+console.log('');
+console.log('multi-target target choices');
+
+const { ambiguousTargetIndices, applyTargetChoices, contextPreviewAt } = await loadTs('linker/multiTarget.ts');
+
+test('the conversion preview shows the matched text with surrounding context', () => {
+    const text = 'see **xqzig** here';
+    assert.equal(contextPreviewAt(text, text.indexOf('xqzig'), text.indexOf('xqzig') + 5), 'see xqzig here');
+});
+
+test('context stays on the matched table line and clips around the keyword', () => {
+    const table = '| 其他 | 1 |\n| 重名笔记 | 0.5 |\n| 下一行 | 2 |';
+    const from = table.indexOf('重名笔记');
+    assert.equal(contextPreviewAt(table, from, from + 4), '| 重名笔记 | 0.5 |');
+    const longLine = `${'甲'.repeat(60)}重名笔记${'乙'.repeat(60)}`;
+    const ctx = contextPreviewAt(longLine, longLine.indexOf('重名笔记'), longLine.indexOf('重名笔记') + 4);
+    assert.ok(ctx.includes('重名笔记'));
+    assert.ok(ctx.startsWith('…'));
+    assert.ok(ctx.endsWith('…'));
+});
+
+const { buildRealLinkReplacement } = await loadTs('linker/convertLink.ts');
+
+test('duplicate note names produce distinct preview replacements', () => {
+    const app = {
+        metadataCache: {
+            fileToLinktext: (target) => target.path.replace(/\.md$/, ''),
+            getFirstLinkpathDest: () => null,
+        },
+    };
+    const settings = {
+        useDefaultLinkStyleForConversion: true,
+        defaultUseMarkdownLinks: false,
+        defaultLinkFormat: 'shortest',
+        useMarkdownLinks: false,
+        linkFormat: 'shortest',
+    };
+    const first = { path: 'a/same.md' };
+    const second = { path: 'b/same.md' };
+    assert.equal(
+        buildRealLinkReplacement(app, settings, first, 'src/note.md', 'same', '', false),
+        '[[a/same|same]]'
+    );
+    assert.equal(
+        buildRealLinkReplacement(app, settings, second, 'src/note.md', 'same', 'Heading', false),
+        '[[b/same#Heading|same]]'
+    );
+    assert.equal(
+        buildRealLinkReplacement(app, settings, first, 'src/note.md', 'same', '', true),
+        '[[a/same\\|same]]'
+    );
+});
+
+test('only items with several targets are ambiguous', () => {
+    const items = [
+        { targets: [{ replacement: '[[A]]' }] },
+        { targets: [{ replacement: '[[B]]' }, { replacement: '[[C]]' }] },
+        { targets: [{ replacement: '[[D]]' }, { replacement: '[[E]]' }] },
+    ];
+    assert.deepEqual(ambiguousTargetIndices(items), [1, 2]);
+});
+
+test('the chosen target replaces the default replacement and skipped items are dropped', () => {
+    const items = [
+        { from: 30, replacement: '[[A]]', targets: [{ replacement: '[[A]]' }] },
+        { from: 20, replacement: '[[B1]]', targets: [{ replacement: '[[B1]]' }, { replacement: '[[B2]]' }] },
+        { from: 10, replacement: '[[C1]]', targets: [{ replacement: '[[C1]]' }, { replacement: '[[C2]]' }] },
+        { from: 0, replacement: '[[D]]', targets: [{ replacement: '[[D]]' }] },
+    ];
+    const choices = new Map([
+        [1, 1],  // choose the second target
+        [2, -1], // skip this link
+    ]);
+    const resolved = applyTargetChoices(items, choices);
+    assert.deepEqual(resolved.map((item) => item.from), [30, 20, 0]);
+    assert.equal(resolved[1].replacement, '[[B2]]');
 });
 
 console.log('');

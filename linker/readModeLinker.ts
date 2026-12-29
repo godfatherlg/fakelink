@@ -474,11 +474,12 @@ export class GlossaryLinker extends MarkdownRenderChild {
                                     currentNodes.forEach((node) => {
                                         // Decide whether to keep this match under the
                                         // word-boundary settings (see liveLinker).
+                                        const endsAtWordBoundary = PrefixTree.isWordBoundaryForMatch(node.value, char);
                                         if (!PrefixTree.shouldAcceptWordMatch(
                                             this.settings,
                                             node.value,
                                             node.startsAtWordBoundary,
-                                            isWordBoundary
+                                            endsAtWordBoundary
                                         )) {
                                             return;
                                         }
@@ -529,7 +530,7 @@ export class GlossaryLinker extends MarkdownRenderChild {
                                                 nTo,
                                                 files,
                                                 node.type,
-                                                !isWordBoundary,
+                                                !endsAtWordBoundary,
                                                 this.settings,
                                                 this.plugin, // Add plugin parameter
                                                 headerId

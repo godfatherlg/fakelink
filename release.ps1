@@ -46,6 +46,34 @@ function Step($msg) { Write-Host "`n=== $msg ===" -ForegroundColor Cyan }
 function Fail($msg) { Write-Host "ABORT: $msg" -ForegroundColor Red; exit 1 }
 function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { Fail "$what failed (exit code $LASTEXITCODE)" } }
 
+# Guard against restoring the 21 files inherited from the obsidian-releases
+# fork (removed in PR #41); they are unrelated to this plugin.
+$inheritedFiles = @(
+    '.github/PULL_REQUEST_TEMPLATE/plugin.md',
+    '.github/PULL_REQUEST_TEMPLATE/theme.md',
+    '.github/pull_request_template.md',
+    '.github/workflows/plugin-stat.yml',
+    '.github/workflows/skip.yml',
+    '.github/workflows/stale-validation-failed.yml',
+    '.github/workflows/stale.yml',
+    '.github/workflows/validate-plugin-entry.yml',
+    '.github/workflows/validate-theme-entry.yml',
+    'cla.md',
+    'community-css-themes-removed.json',
+    'community-css-themes.json',
+    'community-plugin-deprecation.json',
+    'community-plugin-stats.json',
+    'community-plugins-removed.json',
+    'community-plugins.json',
+    'community-snippets.json',
+    'dark.png',
+    'desktop-releases.json',
+    'light.png',
+    'plugin-review.md'
+)
+$back = @($inheritedFiles | Where-Object { Test-Path -LiteralPath $_ })
+if ($back.Count -gt 0) { Fail "unrelated obsidian-releases files reappeared - delete them first: $($back -join ', ')" }
+
 Step 'Checking the working tree'
 $dirty = git status --porcelain
 Assert-Ok 'git status'

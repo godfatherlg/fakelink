@@ -1,12 +1,13 @@
 import { App, Menu, TAbstractFile, TFile, TFolder } from 'obsidian';
 import { LinkerMetaInfoFetcher } from '../linker/linkerInfo';
 import { clearContextLock } from '../linker/virtualLinkDom';
-import { convertVirtualLinkToReal } from '../linker/convertLink';
+import { buildRealLinkReplacement, convertVirtualLinkToReal } from '../linker/convertLink';
 import { getVirtualLinkRawPath } from '../linker/virtualLinkMatch';
 import { LinkerCache } from '../linker/linkerCache';
 import { t } from './lang/helpers';
 import { addIgnoreOccurrenceMenuItem, hostMarkdownPath } from './ignoreOccurrence';
 import { addConvertKeywordMenuItem } from './convertKeyword';
+import { anchorContextText, chooseConversionTargets, type ConversionTarget } from './targetChoice';
 
 // Import LinkerPlugin type - using require to avoid circular dependency
 type LinkerPluginType = import('../main').default;
@@ -27,6 +28,19 @@ let lastContextMenuAt = 0;
 
 /** Register the persistent capture listener once, from onload. Obsidian removes
  *  it again when the plugin unloads. */
+/** Resolve the target file and heading id stored on one rendered link anchor. */
+function resolveAnchorTarget(anchor: Element, app: App): { file: TFile; headerId: string } | null {
+    const raw = getVirtualLinkRawPath(anchor);
+    if (!raw) return null;
+    const hashIndex = raw.indexOf('#');
+    const path = hashIndex === -1 ? raw : raw.slice(0, hashIndex);
+    const file = app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) return null;
+    const headingFromRaw = hashIndex === -1 ? '' : raw.slice(hashIndex + 1);
+    const headerId = anchor.getAttribute('data-heading-id') ?? headingFromRaw;
+    return { file, headerId };
+}
+
 export function registerContextMenuEventCapture(plugin: LinkerPluginType): void {
     plugin.registerDomEvent(
         document,
@@ -149,10 +163,57 @@ export function addContextMenuItem(plugin: LinkerPluginType, menu: Menu, file: T
                             const anchor = linkElement.matches?.('.virtual-link-a')
                                 ? linkElement
                                 : linkElement.querySelector('.virtual-link-a');
-                            // Read the RAW path from data-href: the href attribute is
-                            // percent-encoded by the browser, so resolving from it
-                            // failed for paths with spaces/non-ASCII characters and
-                            // fell back to `file` - a self-link.
+                            // Collect every target anchor rendered for this
+                            // virtual link (main link plus [1|2|3] references).
+                            // The clicked target stays preselected; with several
+                            // targets the user picks one in a dialog instead of
+                            // silently converting to the first.
+                            const root = anchor?.closest('.virtual-link-span') ?? linkElement;
+                            const anchors = Array.from(root.querySelectorAll('.virtual-link-a'));
+                            const originText = anchor?.getAttribute('origin-text') || linkElement.getAttribute('origin-text') || '';
+                            const sourcePath = hostPath || app.workspace.getActiveFile()?.path || '';
+                            const inTable = Boolean(anchor?.closest('td, th'));
+                            const targets: ConversionTarget[] = [];
+                            const seen = new Set<string>();
+                            let selected = -1;
+                            for (const candidate of anchors) {
+                                const resolved = resolveAnchorTarget(candidate, app);
+                                if (!resolved) continue;
+                                const key = `${resolved.file.path}#${resolved.headerId}`;
+                                if (seen.has(key)) continue;
+                                seen.add(key);
+                                if (candidate === anchor) selected = targets.length;
+                                targets.push({
+                                    file: resolved.file,
+                                    headerId: resolved.headerId,
+                                    replacement: buildRealLinkReplacement(
+                                        app, settings, resolved.file, sourcePath, originText,
+                                        resolved.headerId, inTable
+                                    ),
+                                });
+                            }
+                            if (targets.length > 1 && anchor) {
+                                void chooseConversionTargets(app, [{
+                                    keyword: originText,
+                                    context: anchorContextText(anchor, originText),
+                                    targets,
+                                    selected: selected >= 0 ? selected : 0,
+                                }]).then((choices) => {
+                                    if (!choices || choices[0] < 0) return;
+                                    const chosen = targets[choices[0]];
+                                    if (!chosen) return;
+                                    convertVirtualLinkToReal(anchor, chosen.file, app, settings, chosen.headerId);
+                                });
+                                return;
+                            }
+                            if (targets.length === 1 && anchor) {
+                                convertVirtualLinkToReal(anchor, targets[0].file, app, settings, targets[0].headerId);
+                                return;
+                            }
+                            // Fallback: Read the RAW path from data-href: the href
+                            // attribute is percent-encoded by the browser, so resolving
+                            // from it failed for paths with spaces/non-ASCII characters
+                            // and fell back to `file` - a self-link.
                             const rawHref = getVirtualLinkRawPath(anchor);
                             const target = rawHref
                                 ? (app.vault.getAbstractFileByPath(rawHref.split('#')[0]) ?? file)

@@ -8,27 +8,20 @@ import { effectiveScopes, isVisibleInScope, realLinkTargets, resolveScopeConfig 
 import { t } from './lang/helpers';
 import { buildExcludedIntervals } from '../linker/excludedIntervals';
 import { occurrenceContext, isIgnoredOccurrence } from '../linker/ignoredOccurrences';
-import { escapeTableLinkPipes, isInTableRow } from '../linker/tableConversion';
+import { isInTableRow } from '../linker/tableConversion';
+import { buildRealLinkReplacement } from '../linker/convertLink';
+import { chooseConversionTargets, resolveTargetChoicesForItems } from './targetChoice';
+import { ambiguousTargetIndices, applyTargetChoices, contextPreviewAt } from '../linker/multiTarget';
 
 const EMPTY_PATH_SET: ReadonlySet<string> = new Set();
 
 type LinkerPluginType = import('../main').default;
 
-function dirname(filePath: string): string {
-    const normalized = filePath.replace(/\\/g, '/');
-    const lastSlash = normalized.lastIndexOf('/');
-    return lastSlash === -1 ? '' : normalized.slice(0, lastSlash);
+export interface BatchLinkTarget {
+    file: TFile;
+    headerId: string;
+    replacement: string;
 }
-
-function basename(filePath: string): string {
-    const normalized = filePath.replace(/\\/g, '/');
-    const lastSlash = normalized.lastIndexOf('/');
-    return lastSlash === -1 ? normalized : normalized.slice(lastSlash + 1);
-}
-
-// relative() comes from linker/convertLink so both conversion paths compute
-// relative paths with one implementation (and so it is covered by tests).
-import { relative } from '../linker/convertLink';
 
 export interface BatchLinkItem {
     from: number;
@@ -37,6 +30,7 @@ export interface BatchLinkItem {
     replacement: string;
     multipleTargets: boolean;
     inTable: boolean;
+    targets: BatchLinkTarget[];
 }
 
 /**
@@ -99,11 +93,12 @@ export function scanVirtualLinks(
             const currentNodes = cacheTree.getCurrentMatchNodes(i, ownNote, undefined, sourceNote);
 
             for (const node of currentNodes) {
+                const endsAtWordBoundary = PrefixTree.isWordBoundaryForMatch(node.value, char);
                 if (!PrefixTree.shouldAcceptWordMatch(
                     settings,
                     node.value,
                     node.startsAtWordBoundary,
-                    isWordBoundary
+                    endsAtWordBoundary
                 )) {
                     continue;
                 }
@@ -155,7 +150,7 @@ export function scanVirtualLinks(
                     nTo,
                     filteredFiles,
                     node.type,
-                    !isWordBoundary,
+                    !endsAtWordBoundary,
                     settings,
                     plugin!,
                     node.headerId
@@ -330,15 +325,21 @@ export function scanVirtualLinks(
 
     const items: BatchLinkItem[] = sorted.map((m) => {
         const inTable = isInTableRow(text, m.from);
-        const multipleTargets = m.files.length > 1;
-        const replacement = buildReplacement(app, settings, m, sourcePath, inTable);
+        const sortedFiles = m.sortedFiles();
+        const targetFiles = sortedFiles.length > 0 ? sortedFiles : m.files;
+        const targets: BatchLinkTarget[] = targetFiles.map((file) => ({
+            file,
+            headerId: m.getFileHeaderId(file) ?? '',
+            replacement: buildReplacement(app, settings, m, sourcePath, inTable, file),
+        }));
         return {
             from: m.from,
             to: m.to,
             displayText: m.originText,
-            replacement,
-            multipleTargets,
+            replacement: targets[0]?.replacement ?? m.originText,
+            multipleTargets: targets.length > 1,
             inTable,
+            targets,
         };
     });
 
@@ -351,11 +352,13 @@ function buildReplacement(
     settings: LinkerPluginSettings,
     match: VirtualMatch,
     sourcePath: string,
-    inTable: boolean
+    inTable: boolean,
+    targetFileOverride?: TFile
 ): string {
     // Display order, not trie Set order: with several targets the user sees [1]
-    // first, and that is the one the link must point at.
-    const targetFile = match.sortedFiles()[0] ?? match.files[0];
+    // first, and that is the one the link must point at unless a specific
+    // target was chosen from the picker.
+    const targetFile = targetFileOverride ?? match.sortedFiles()[0] ?? match.files[0];
     if (!targetFile) return match.originText;
 
     const text = match.originText;
@@ -363,68 +366,9 @@ function buildReplacement(
     // to match.headerId (the first match's header) produced wrong links for
     // multi-target virtual links.
     const headerId = match.getFileHeaderId(targetFile) ?? '';
-
-    const useMarkdownLinks = settings.useDefaultLinkStyleForConversion
-        ? settings.defaultUseMarkdownLinks
-        : settings.useMarkdownLinks;
-    const linkFormat = settings.useDefaultLinkStyleForConversion
-        ? settings.defaultLinkFormat
-        : settings.linkFormat;
-
-    let absolutePath = targetFile.path;
-    // Relative to the source note's directory AND pointing at the target's own
-    // directory. It used to be dirname(source) + basename(target), which dropped
-    // the target's directory entirely (a/b.md -> c/t.md gave "a/t.md" instead of
-    // "../c/t.md") and produced a leading "/" when the source sat in the root.
-    const relDir = relative(dirname(sourcePath), dirname(targetFile.path));
-    let relativePath = (relDir ? relDir + '/' : '') + basename(targetFile.path);
-    relativePath = relativePath.replace(/\\/g, '/');
-
-    const replacementPath = app.metadataCache.fileToLinktext(targetFile, sourcePath);
-    const lastPart = replacementPath.split('/').pop() ?? '';
-    const shortestFile = app.metadataCache.getFirstLinkpathDest(lastPart, '');
-    let shortestPath = shortestFile?.path === targetFile.path ? lastPart : absolutePath;
-
-    // Strip a redundant .md, but ALWAYS append the heading anchor. It used to be
-    // appended only inside the branch below, so when fileToLinktext returned a
-    // link text ending in .md the anchor was silently dropped and the converted
-    // link pointed at the top of the note instead of the heading.
-    const pathSuffix = headerId ? `#${headerId}` : '';
-    if (!replacementPath.endsWith('.md')) {
-        if (absolutePath.endsWith('.md')) absolutePath = absolutePath.slice(0, -3);
-        if (shortestPath && shortestPath.endsWith('.md')) shortestPath = shortestPath.slice(0, -3);
-        if (relativePath.endsWith('.md')) relativePath = relativePath.slice(0, -3);
-    }
-    absolutePath += pathSuffix;
-    shortestPath += pathSuffix;
-    relativePath += pathSuffix;
-
-    const createLink = (replacementTarget: string, linkText: string, markdownStyle: boolean) => {
-        if (markdownStyle) {
-            return `[${linkText}](${replacementTarget})`;
-        }
-        return `[[${replacementTarget}|${linkText}]]`;
-    };
-
-    let replacement: string;
-    if (replacementPath === text && linkFormat === 'shortest') {
-        // Same-named note and heading: link without a display name, but keep the
-        // heading anchor and honour the link style (this used to hardcode [[...]]
-        // and drop the anchor, so it pointed at the top of the note).
-        const target = replacementPath + pathSuffix;
-        replacement = useMarkdownLinks
-            ? `[${text}](${target})`
-            : `[[${target}]]`;
-    } else if (linkFormat === 'shortest') {
-        replacement = createLink(shortestPath || absolutePath, text, useMarkdownLinks);
-    } else if (linkFormat === 'relative') {
-        replacement = createLink(relativePath, text, useMarkdownLinks);
-    } else {
-        replacement = createLink(absolutePath, text, useMarkdownLinks);
-    }
-    // A pipe inside a Markdown table cell splits the row; wikilink aliases and
-    // markdown-link display text must escape it.
-    return inTable ? escapeTableLinkPipes(replacement) : replacement;
+    return buildRealLinkReplacement(
+        app, settings, targetFile, sourcePath, text, headerId, inTable
+    );
 }
 
 /** Apply replacements to a plain string (used for files not currently open in an editor). */
@@ -547,7 +491,7 @@ export class BatchConvertModal extends Modal {
 
         this.items.forEach((item, idx) => {
             const row = listEl.createDiv({ cls: 'batch-convert-row' });
-            const defaultOn = !(item.multipleTargets && this.settings.skipMultipleTargets);
+            const defaultOn = true;
             const label = row.createEl('label', { cls: 'batch-convert-row-main' });
             const toggle = label.createEl('input', { type: 'checkbox', cls: 'batch-convert-toggle' });
             toggle.checked = defaultOn;
@@ -559,7 +503,7 @@ export class BatchConvertModal extends Modal {
             rowText.createEl('code', {
                 cls: 'batch-convert-replacement',
                 text: item.multipleTargets
-                    ? t('Multiple targets — converts to the first target')
+                    ? t('Multiple targets — choose a target when converting')
                     : item.replacement,
             });
             this.enabled[idx] = defaultOn;
@@ -594,15 +538,32 @@ export class BatchConvertModal extends Modal {
             applicable.push(item);
         }
 
+        const finalItems = await resolveTargetChoicesForItems(
+            this.app,
+            applicable,
+            (item) => ({
+                location: t('Line {n}').replace(
+                    '{n}', String(currentDoc.slice(0, item.from).split('\n').length)
+                ),
+                context: contextPreviewAt(currentDoc, item.from, item.to),
+            })
+        );
+        if (!finalItems) return;
+        if (finalItems.length === 0) {
+            new Notice(t('Converted {n} virtual links to real links.').replace('{n}', '0'));
+            this.close();
+            return;
+        }
+
         const file = view?.file ?? null;
-        if (file && applicable.some((item) => item.inTable)) {
+        if (file && finalItems.some((item) => item.inTable)) {
             // While a table cell is open for editing, editor.replaceRange is
             // routed to the cell editor and offsets go out of range, so write
             // table conversions through the vault (as single-link conversion does).
-            const newDoc = applyReplacementsToString(currentDoc, applicable);
+            const newDoc = applyReplacementsToString(currentDoc, finalItems);
             await this.app.vault.modify(file, newDoc);
         } else {
-            for (const item of applicable) {
+            for (const item of finalItems) {
                 editor.replaceRange(
                     item.replacement,
                     editor.offsetToPos(item.from),
@@ -611,7 +572,7 @@ export class BatchConvertModal extends Modal {
             }
         }
 
-        new Notice(t('Converted {n} virtual links to real links.').replace('{n}', String(applicable.length)));
+        new Notice(t('Converted {n} virtual links to real links.').replace('{n}', String(finalItems.length)));
         this.close();
     }
 }
@@ -774,6 +735,7 @@ export class BatchConvertFilesModal extends Modal {
 
         let totalApplied = 0;
         const errors: string[] = [];
+        const prepared: { file: TFile; content: string; items: BatchLinkItem[] }[] = [];
 
         for (const file of targets) {
             try {
@@ -787,19 +749,63 @@ export class BatchConvertFilesModal extends Modal {
                     content,
                     file.path
                 );
-                // Apply "skip multiple targets" default: drop them
-                const activeItems = items.filter(
-                    (it) => !(it.multipleTargets && this.settings.skipMultipleTargets)
-                );
+                if (items.length > 0) prepared.push({ file, content, items });
+            } catch (e) {
+                errors.push(`${file.path}: ${e instanceof Error ? e.message : String(e)}`);
+            }
+        }
 
-                if (activeItems.length === 0) continue;
+        // Ambiguous links across all selected notes share one picker dialog.
+        const ambiguous: { preparedIndex: number; itemIndex: number }[] = [];
+        prepared.forEach((preparedFile, preparedIndex) => {
+            ambiguousTargetIndices(preparedFile.items).forEach((itemIndex) => {
+                ambiguous.push({ preparedIndex, itemIndex });
+            });
+        });
+        if (ambiguous.length > 0) {
+            const entries = ambiguous.map(({ preparedIndex, itemIndex }) => {
+                const preparedFile = prepared[preparedIndex];
+                const item = preparedFile.items[itemIndex];
+                const line = preparedFile.content.slice(0, item.from).split('\n').length;
+                return {
+                    keyword: item.displayText,
+                    location: `${preparedFile.file.path} · ${t('Line {n}').replace('{n}', String(line))}`,
+                    context: contextPreviewAt(preparedFile.content, item.from, item.to),
+                    targets: item.targets.map((target) => ({
+                        file: target.file,
+                        headerId: target.headerId,
+                        replacement: target.replacement,
+                    })),
+                    selected: 0,
+                };
+            });
+            const choices = await chooseConversionTargets(this.app, entries);
+            if (!choices) return;
+            const choiceByPrepared = new Map<number, Map<number, number>>();
+            ambiguous.forEach(({ preparedIndex, itemIndex }, entryIndex) => {
+                let choiceMap = choiceByPrepared.get(preparedIndex);
+                if (!choiceMap) {
+                    choiceMap = new Map();
+                    choiceByPrepared.set(preparedIndex, choiceMap);
+                }
+                choiceMap.set(itemIndex, choices[entryIndex]);
+            });
+            prepared.forEach((preparedFile, preparedIndex) => {
+                const choiceMap = choiceByPrepared.get(preparedIndex);
+                if (choiceMap) preparedFile.items = applyTargetChoices(preparedFile.items, choiceMap);
+            });
+        }
 
-                const newContent = applyReplacementsToString(content, activeItems);
+        for (const preparedFile of prepared) {
+            const activeItems = preparedFile.items;
+            if (activeItems.length === 0) continue;
+            try {
+                const newContent = applyReplacementsToString(preparedFile.content, activeItems);
 
                 // If the file is currently open in an editor, update it live
                 const openView = this.app.workspace.getLeavesOfType('markdown')
                     .map((l) => l.view)
-                    .find((v): v is MarkdownView => v instanceof MarkdownView && v.file?.path === file.path);
+                    .find((v): v is MarkdownView => v instanceof MarkdownView && v.file?.path === preparedFile.file.path);
 
                 if (openView && openView.editor) {
                     const editor = openView.editor;
@@ -812,11 +818,11 @@ export class BatchConvertFilesModal extends Modal {
                         }
                     }
                 } else {
-                    await this.app.vault.modify(file, newContent);
+                    await this.app.vault.modify(preparedFile.file, newContent);
                     totalApplied += activeItems.length;
                 }
             } catch (e) {
-                errors.push(`${file.path}: ${e instanceof Error ? e.message : String(e)}`);
+                errors.push(`${preparedFile.file.path}: ${e instanceof Error ? e.message : String(e)}`);
             }
         }
 
