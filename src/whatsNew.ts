@@ -12,17 +12,14 @@ import { t } from './lang/helpers';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.24.40';
+export const WHATS_NEW_VERSION = '1.24.41';
 
 /**
  * Each entry is the English original - t() turns it into Chinese when the UI
  * language is Chinese, so there is nothing to keep in sync by hand.
  */
 const WHATS_NEW: string[] = [
-    'Keywords inside bare URLs (www.example.com, https://...) are no longer linked or converted, and fenced code blocks are properly excluded from batch conversion and "Only link once".',
-    'New right-click item "Exclude this keyword here only": hides just that one occurrence in both views and in batch conversion, without affecting other occurrences of the same keyword.',
-    'Excluding a keyword or a file now refreshes virtual links inside Live Preview tables and callouts immediately, without editing or reopening the note.',
-    'Batch conversion now has checkboxes to choose notes, and new commands convert all virtual links in a folder or in the entire vault. Tables remain skipped as before.',
+    'Maintenance release: nothing changes on screen. Two span elements in the batch conversion dialog now use Obsidian\'s createSpan helper to clear the remaining source-code warning from the community review.',
 ];
 
 export class WhatsNewModal extends Modal {

@@ -78,7 +78,7 @@ async function reloadDashboard(c) {
     await c.send('Page.reload', { ignoreCache: false });
     for (let i = 0; i < 12; i++) {
         await sleep(1000);
-        const text = (await c.evalJs('document.body.innerText')) || '';
+        const text = (await c.evalJs('document.body?.innerText || ""')) || '';
         if (text.includes('Version:')) return;
     }
 }
@@ -95,11 +95,11 @@ try {
     if (process.argv.includes('--account')) {
         await c.send('Page.navigate', { url: ACCOUNT });
         await sleep(3500);
-        const text = (await c.evalJs('document.body.innerText')) || '';
+        const text = (await c.evalJs('document.body?.innerText || ""')) || '';
         console.log('ACCOUNT_TEXT:', text.slice(0, 1500));
     } else if (process.argv.includes('--status')) {
         await reloadDashboard(c);
-        const text = (await c.evalJs('document.body.innerText')) || '';
+        const text = (await c.evalJs('document.body?.innerText || ""')) || '';
         console.log('STATUS:', (versionSection(text, targetVersion) || 'version not found').slice(0, 1600));
     } else {
         console.log(`STEP 1: open dashboard ${DASHBOARD}`);
@@ -140,7 +140,7 @@ try {
         let done = false;
         while (Date.now() < deadline) {
             await reloadDashboard(c);
-            const text = (await c.evalJs('document.body.innerText')) || '';
+            const text = (await c.evalJs('document.body?.innerText || ""')) || '';
             const section = versionSection(text, targetVersion);
             if (section) {
                 const status = /(Completed|Pending|Failed)/.exec(section)?.[1] || 'unknown';

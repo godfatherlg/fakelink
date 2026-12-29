@@ -736,7 +736,7 @@ export class BatchConvertFilesModal extends Modal {
             this.renderSelected(contentEl);
             this.updateButtonState(contentEl);
         };
-        header.createEl('span', { cls: 'batch-selected-count' });
+        header.createSpan({ cls: 'batch-selected-count' });
         if (this.files.length === 0) {
             box.createEl('p', { cls: 'batch-empty', text: t('No notes selected yet.') });
             return;
@@ -757,7 +757,7 @@ export class BatchConvertFilesModal extends Modal {
                 cb.checked = !cb.checked;
                 applyToggle();
             };
-            row.createEl('span', { cls: 'batch-selected-path', text: f.path });
+            row.createSpan({ cls: 'batch-selected-path', text: f.path });
         }
     }
 
