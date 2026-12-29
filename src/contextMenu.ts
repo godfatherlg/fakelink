@@ -6,6 +6,7 @@ import { getVirtualLinkRawPath } from '../linker/virtualLinkMatch';
 import { LinkerCache } from '../linker/linkerCache';
 import { t } from './lang/helpers';
 import { addIgnoreOccurrenceMenuItem, hostMarkdownPath } from './ignoreOccurrence';
+import { addConvertKeywordMenuItem } from './convertKeyword';
 
 // Import LinkerPlugin type - using require to avoid circular dependency
 type LinkerPluginType = import('../main').default;
@@ -159,6 +160,13 @@ export function addContextMenuItem(plugin: LinkerPluginType, menu: Menu, file: T
                             convertVirtualLinkToReal(linkElement, target, app, settings);
                         });
                 });
+
+                addConvertKeywordMenuItem(
+                    menu,
+                    plugin,
+                    linkElement,
+                    linkElement.getAttribute('origin-text') || ''
+                );
             }
         }
 

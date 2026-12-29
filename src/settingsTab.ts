@@ -269,6 +269,7 @@ export class LinkerSettingTab extends PluginSettingTab {
     }
 
     getSettingDefinitions(): SettingDefinitionItem[] {
+        this.containerEl.addClass('fakelink-settings');
         const s = this.s;
         const adv = () => s.advancedSettings;
 
@@ -280,54 +281,54 @@ export class LinkerSettingTab extends PluginSettingTab {
                 // by an earlier version) every advanced option disappears and
                 // there is no way to bring them back.
                 toggleDef(t('Show advanced settings'), 'advancedSettings', {
-                    desc: t('When enabled, advanced options are shown throughout the settings tab. Turn it off for a simpler view.'),
+                    desc: t('Show advanced options across the settings tab. Turn off for a simpler view.'),
                 }),
-                toggleDef(t('Activate virtual linker'), 'linkerActivated', {
-                    desc: t('To show/hide virtual links in the body of regular notes (paragraphs, lists, etc.), please turn on/off this toggle. Note: This toggle cannot control virtual links inside tables and Canvas (due to different rendering mechanisms). If virtual links in tables or Canvas are not displayed or show rendering glitches, do not toggle this switch — simply restart the plugin (via QuickAdd or other means).'),
+                toggleDef(t('Enable virtual links'), 'linkerActivated', {
+                    desc: t('Show virtual links in regular note text (not tables/Canvas); restart the plugin if those glitch.'),
                 }),
                 toggleDef(t('Auto-toggle activation status by mode'), 'autoToggleByMode', {
-                    desc: t('When enabled, the plugin will automatically activate in edit mode if inactive, and automatically deactivate in read mode if active'),
+                    desc: t('Automatically enable in edit mode and disable in read mode (also enables in Canvas).'),
                 }),
             ]),
 
             // ---------- Matching ----------
             groupDef(t('Matching behavior'), [
                 toggleDef(t('Include aliases'), 'includeAliases', {
-                    desc: t('If enabled, the virtual linker will also match file aliases.'),
+                    desc: t('Also match file aliases.'),
                 }),
                 toggleDef(t('Match any part of a word'), 'matchAnyPartsOfWords', {
-                    desc: t('When disabled, only complete word matches are linked. When enabled, any substring match will be linked. These matching options only affect space-separated scripts such as English; Chinese, Japanese and Korean always match as substrings.'),
+                    desc: t('Off: whole words only; on: any substring. Affects spaced languages only; CJK matches substrings.'),
                 }),
                 toggleDef(t('Match the beginning of words'), 'matchBeginningOfWords', {
-                    desc: t('When enabled, word prefixes will be linked even without complete word matches.'),
+                    desc: t('Also match word prefixes, not only whole words.'),
                     visible: () => !s.matchAnyPartsOfWords,
                 }),
                 toggleDef(t('Match the end of words'), 'matchEndOfWords', {
-                    desc: t('When enabled, word suffixes will be linked even without complete word matches.'),
+                    desc: t('Also match word suffixes, not only whole words.'),
                     visible: () => !s.matchAnyPartsOfWords,
                 }),
-                toggleDef(t('Suppress suffix for sub words'), 'suppressSuffixForSubWords', {
-                    desc: t('When enabled, the link suffix will only be shown for complete word matches, not partial matches.'),
+                toggleDef(t('Hide suffix for partial matches'), 'suppressSuffixForSubWords', {
+                    desc: t('Show the link suffix only for whole-word matches, not partial matches.'),
                     visible: () => s.matchAnyPartsOfWords || s.matchBeginningOfWords,
                 }),
                 toggleDef(t('Only link once'), 'onlyLinkOnce', {
-                    desc: t('When enabled, identical terms in the same note will only be linked once.'),
+                    desc: t('Link only the first occurrence of each keyword in a note.'),
                     visible: adv,
                 }),
-                toggleDef(t('Exclude links to real linked files'), 'excludeLinksToRealLinkedFiles', {
-                    desc: t('When enabled, terms that are already manually linked in the note will not be auto-linked.'),
+                toggleDef(t('Skip terms already linked manually'), 'excludeLinksToRealLinkedFiles', {
+                    desc: t('Do not add a virtual link for a term that already has a manual link in the note.'),
                     visible: adv,
                 }),
-                toggleDef(t('Exclude self-links to the current note'), 'excludeLinksToOwnNote', {
-                    desc: t('If toggled, links to the note itself are excluded from the linker: its own name and aliases. Headings are a separate option, "Allow links to headers in the current note" in the Headers group.'),
+                toggleDef(t('Exclude links to the current note'), 'excludeLinksToOwnNote', {
+                    desc: t('Do not link the note\'s own name or aliases back to itself; headings have a separate option.'),
                     visible: adv,
                 }),
-                toggleDef(t('Fix ime typing issues'), 'fixIMEProblem', {
-                    desc: t('Recommended when typing non-latin scripts such as Chinese, Japanese or Korean with an IME: it keeps virtual linking from interfering with IME composition at the beginning of lines. Languages written without spaces (Chinese, Japanese, Korean) have no word boundaries, so the "match any part of a word" / beginning / end options do not apply to them - this option is the one that matters there and should stay on.'),
+                toggleDef(t('Fix IME typing issues'), 'fixIMEProblem', {
+                    desc: t('Stop virtual links interrupting IME composition at line start; recommended for CJK input, keep on.'),
                     visible: adv,
                 }),
-                toggleDef(t('Avoid linking in current line'), 'excludeLinksInCurrentLine', {
-                    desc: t('If activated, there will be no links in the current line.'),
+                toggleDef(t('No links on the current line'), 'excludeLinksInCurrentLine', {
+                    desc: t('Do not show virtual links on the cursor line.'),
                     visible: adv,
                 }),
             ]),
@@ -335,46 +336,46 @@ export class LinkerSettingTab extends PluginSettingTab {
             // ---------- Headers ----------
             groupDef(t('Headers'), [
                 toggleDef(t('Include headers'), 'includeHeaders', {
-                    desc: t('When enabled, Markdown headings (lines starting with #) will also be included for virtual linking.'),
+                    desc: t('Also use Markdown headings (lines starting with #) as keywords.'),
                 }),
-                toggleDef(t('Allow links to headers in the current note'), 'allowSameNoteHeaderLinks', {
-                    desc: t('When enabled, body text can link to the headings of the note it is written in, independently of "Exclude self-links to the current note". A heading line still never links to its own note. Requires "Include headers".'),
+                toggleDef(t('Allow links to headings in the current note'), 'allowSameNoteHeaderLinks', {
+                    desc: t('Link body text to this note\'s headings; heading lines never self-link. Requires "Include headers".'),
                     disabled: () => !this.s.includeHeaders,
                 }),
-                toggleDef(t('Allow virtual links in headers'), 'allowLinksInHeaders', {
-                    desc: t('When enabled, virtual links will be displayed inside Markdown headings. Tip: use with Quick Switcher++ for header navigation.'),
+                toggleDef(t('Show virtual links in headings'), 'allowLinksInHeaders', {
+                    desc: t('Render virtual links inside Markdown headings. Pairs with Quick Switcher++ for heading navigation.'),
                 }),
-                toggleDef(t('Enable header symbol keywords'), 'headerMatchSymbols', {
-                    desc: t('When enabled, text between start and end symbols in headers will be used as virtual link keywords. Tip: use EasyTyping to select text and add symbols.'),
+                toggleDef(t('Enable heading symbol keywords'), 'headerMatchSymbols', {
+                    desc: t('Use text between the start and end symbols in headings as keywords; EasyTyping can add the symbols.'),
                     visible: adv,
                 }),
                 textDef(t('Start symbol'), 'headerMatchStartSymbol', {
-                    desc: t('Symbol marking the start of the keyword in headers. Must be different from end symbol.'),
+                    desc: t('Symbol before the heading keyword. Must differ from the end symbol.'),
                     visible: () => s.advancedSettings && s.headerMatchSymbols,
                 }),
                 textDef(t('End symbol'), 'headerMatchEndSymbol', {
-                    desc: t('Symbol marking the end of the keyword in headers. Must be different from start symbol.'),
+                    desc: t('Symbol after the heading keyword. Must differ from the start symbol.'),
                     visible: () => s.advancedSettings && s.headerMatchSymbols,
                 }),
-                toggleDef(t('Only match headers between symbols'), 'headerMatchOnlyBetweenSymbols', {
-                    desc: t('When enabled, only headers containing start and end symbols will produce virtual links. Unmarked headers will not produce virtual links.'),
+                toggleDef(t('Only match headings with symbols'), 'headerMatchOnlyBetweenSymbols', {
+                    desc: t('Only headings containing both start and end symbols produce links; others are skipped.'),
                     visible: () => s.advancedSettings && s.headerMatchSymbols,
                 }),
                 toggleDef(t('Auto-insert heading lock symbol'), 'headerAutoAppendSuffix', {
-                    desc: t('When enabled, a unique symbol is automatically placed at the front of new or modified header text, preventing accidental matching by regular body text.'),
+                    desc: t('Add the lock symbol to new or edited headings to avoid accidental body matches.'),
                 }),
                 textDef(t('Heading lock symbol'), 'headerAutoAppendSymbol', {
-                    desc: t('The symbol placed at the front of header text (after # but before content). Use a rare character not found in normal text.'),
+                    desc: t('Symbol placed at the start of heading text (after #). Use a rare character.'),
                     visible: () => s.headerAutoAppendSuffix,
                 }),
                 textAreaDef(t('Heading symbol whitelist'), 'headingSymbolWhitelist', {
-                    desc: t('Symbols in headings that are stripped from the virtual-link keyword (comma separated). Use this to decorate headings with markers (e.g. 🔥) without those markers affecting matching.'),
+                    desc: t('Symbols stripped from heading keywords (comma separated), e.g. decorative markers like 🔥.'),
                 }),
                 toggleDef(t('Align heading (jump and preview)'), 'alignHeadingAfterJump', {
-                    desc: t('Centres the target heading after a jump, and inside hover previews. Jump: Obsidian already centres the heading when it navigates - clicking a real link shows this - so this only puts it back when content that finishes rendering later (a PDF embed, a page of display math) pushes it away. Preview: a popover opens at the position of the LINK, so the heading is often nowhere near the middle and is centred outright. Off by default: a real link jump is already correct, and most notes render without drifting.'),
+                    desc: t('Center target headings after a jump and in hover previews. Off by default; fixes late-render drift.'),
                 }),
                 numberDef(t('Heading align watch window (seconds)'), 'headingAlignWatchSeconds', {
-                    desc: t('How long (in SECONDS) the heading keeps being watched after a jump, and while a hover preview stays open. Whenever the content above it changes height (a PDF or an image finishing, MathJax typesetting) the heading is put back - the watch is event-driven, so nothing polls while the page is quiet. After this many seconds the plugin stops following, so a change minutes later never moves your view. The number you type is the number of seconds (12 = 12 seconds); there is no conversion. Raise it for very slow notes (e.g. 60).'),
+                    desc: t('Seconds to keep adjusting the heading after a jump or in preview as content above loads; then stops.'),
                     min: 3,
                     max: 120,
                     visible: () => s.alignHeadingAfterJump,
@@ -384,31 +385,31 @@ export class LinkerSettingTab extends PluginSettingTab {
 
             // ---------- Fuzzy matching ----------
             groupDef(t('Fuzzy matching'), [
-                toggleDef(t('Fuzzy meaning matching'), 'enableStemming', {
-                    desc: t('When enabled, keywords are normalized before matching so related forms link to the same note or heading. English: each word is reduced to its stem and irregular verbs are aligned (e.g. "He ran to the store" matches "he runs to the store"). Chinese: common function words are stripped (e.g. "我的项目计划" matches "项目计划"). Off by default.'),
+                toggleDef(t('Enable fuzzy matching'), 'enableStemming', {
+                    desc: t('English stems + irregular verbs, Chinese function-word removal, plus fuzzy similarity. Off by default.'),
                 }),
                 dropdownDef(t('Fuzzy matching language'), 'stemmingLanguage', {
                     'auto': t('Auto (by script)'),
                     'en': t('English'),
                     'zh': t('Chinese'),
                 }, {
-                    desc: t('Language used for fuzzy matching. "en" = English stemming + irregular verbs; "zh" = Chinese function-word stripping. Choose "auto" to apply both based on each keyword\'s script.'),
+                    desc: t('Fuzzy matching language: English stems + irregular verbs, Chinese function words; Auto by script.'),
                     disabled: () => !s.enableStemming,
                 }),
                 sliderDef(t('Fuzzy match similarity threshold'), 'fuzzyMatchThreshold', 80, 100, 1, {
-                    desc: t('When fuzzy matching is on, a word is linked only if its similarity to a normalized keyword is above this percentage. Range 80%-100%. Higher = stricter (fewer but more accurate links).'),
+                    desc: t('Link a fuzzy match only at or above this similarity percentage (80–100); higher is stricter.'),
                     disabled: () => !s.enableStemming,
                 }),
                 sliderDef(t('Minimum keyword length for fuzzy matching'), 'fuzzyMinLength', 1, 20, 1, {
-                    desc: t('Titles or note names whose normalized length is longer than this are processed by fuzzy matching; those of this length or shorter are skipped (exact matching still works). This keeps fuzzy matching focused on long titles/notes, where inflected or fuzzy variants are common, and avoids false links on short words. Default 6 (Chinese: only titles longer than 6 characters). Range 1-20.'),
+                    desc: t('Fuzzy-match only names longer than this after normalization; exact matching still works. Default 6.'),
                     disabled: () => !s.enableStemming,
                 }),
                 toggleDef(t('Sliding window for fuzzy matching'), 'fuzzySlidingWindow', {
-                    desc: t('Also try shorter suffixes of the text run, not just the whole run. Chinese has no spaces, so a term is usually glued to the words before it, and those extra characters drag the similarity below the threshold. Off by default; turn it on if you need terms embedded in Chinese text to match, at the cost of slower scrolling on long lines.'),
+                    desc: t('Also try text with leading characters stripped for Chinese-embedded terms; off by default, slower.'),
                     disabled: () => !s.enableStemming,
                 }),
-                sliderDef(t('Sliding window max offset'), 'fuzzySlidingWindowMaxOffset', 2, 24, 1, {
-                    desc: t('Maximum number of characters stripped from the front of a text run while searching for a fuzzy match. Lower values are faster but may miss a term buried more than this many characters after the last punctuation/space. Default 10.'),
+                sliderDef(t('Sliding window max strip'), 'fuzzySlidingWindowMaxOffset', 2, 24, 1, {
+                    desc: t('Maximum characters stripped from the front of a text run when searching a fuzzy match. Default 10.'),
                     disabled: () => !s.enableStemming || !s.fuzzySlidingWindow,
                 }),
             ]),
@@ -416,29 +417,29 @@ export class LinkerSettingTab extends PluginSettingTab {
             // ---------- Case sensitivity ----------
             groupDef(t('Case sensitivity'), [
                 toggleDef(t('Case sensitive'), 'matchCaseSensitive', {
-                    desc: t('If activated, the matching is case sensitive.'),
+                    desc: t('Match letter case.'),
                 }),
-                numberDef(t('Capital letter percentage for automatic match case'), 'capitalLetterProportionForAutomaticMatchCase', {
-                    desc: t('The percentage (0 - 100) of capital letters in a file name or alias to be automatically considered as case sensitive.'),
+                numberDef(t('Auto case-sensitive uppercase threshold'), 'capitalLetterProportionForAutomaticMatchCase', {
+                    desc: t('Treat a name or alias as case-sensitive when uppercase letters reach this percentage (0–100).'),
                     min: 0,
                     max: 100,
                     step: 0.1,
                     visible: adv,
                 }),
                 textDef(t('Tag to ignore case'), 'tagToIgnoreCase', {
-                    desc: t('By adding this tag to a file, the linker will ignore the case for the file.'),
+                    desc: t('Files with this tag match case-insensitively.'),
                     visible: () => s.advancedSettings && s.matchCaseSensitive,
                 }),
                 textDef(t('Tag to match case'), 'tagToMatchCase', {
-                    desc: t('By adding this tag to a file, the linker will match the case for the file.'),
+                    desc: t('Files with this tag match case-sensitively.'),
                     visible: () => s.advancedSettings && !s.matchCaseSensitive,
                 }),
                 textDef(t('Property name to ignore case'), 'propertyNameToIgnoreCase', {
-                    desc: t('By adding this property to a note, containing a list of names, the linker will ignore the case for the specified names / aliases. This way you can decide, which alias should be insensitive.'),
+                    desc: t('Names or aliases listed in this note property match case-insensitively.'),
                     visible: adv,
                 }),
                 textDef(t('Property name to match case'), 'propertyNameToMatchCase', {
-                    desc: t('By adding this property to a note, containing a list of names, the linker will match the case for the specified names / aliases. This way you can decide, which alias should be case sensitive.'),
+                    desc: t('Names or aliases listed in this note property match case-sensitively.'),
                     visible: adv,
                 }),
             ]),
@@ -446,38 +447,38 @@ export class LinkerSettingTab extends PluginSettingTab {
             // ---------- Files ----------
             groupDef(t('Files'), [
                 toggleDef(t('Include all files'), 'includeAllFiles', {
-                    desc: t('Include all files for the virtual linker.'),
+                    desc: t('Include all files, not just glossary folders.'),
                 }),
-                textAreaDef(t('Glossary linker directories'), 'linkerDirectories', {
-                    desc: t('Directories to include for the virtual linker (separated by new lines).'),
-                    placeholder: t('List of directory names (separated by new line)'),
+                textAreaDef(t('Glossary folders'), 'linkerDirectories', {
+                    desc: t('Folders used as the glossary, one per line.'),
+                    placeholder: t('Directory names, one per line'),
                     visible: () => !s.includeAllFiles,
                 }),
                 textAreaDef(t('Excluded directories'), 'excludedDirectories', {
-                    desc: t('Directories from which files are to be excluded for the virtual linker (separated by new lines). Files in these directories will not create any virtual links in other files.'),
-                    placeholder: t('List of directory names (separated by new line)'),
+                    desc: t('Files in these folders are not linked (unless tagged to include); one per line.'),
+                    placeholder: t('Directory names, one per line'),
                     visible: () => s.advancedSettings && s.includeAllFiles,
                 }),
-                textAreaDef(t('Excluded directories for generating virtual links'), 'excludedDirectoriesForLinking', {
-                    desc: t('Directories in which the plugin will not create virtual links (separated by new lines).'),
-                    placeholder: t('List of directory names (separated by new line)'),
+                textAreaDef(t('Folders that generate no virtual links'), 'excludedDirectoriesForLinking', {
+                    desc: t('Notes in these folders render no virtual links; one per line.'),
+                    placeholder: t('Directory names, one per line'),
                     visible: adv,
                 }),
                 // ---------- Folder-scoped dictionaries (discussion #21) ----------
                 toggleDef(t('Limit dictionary by folder'), 'folderDictionaryIsolation', {
-                    desc: t('Notes inside a folder range only link to notes of the same range, global notes, and the files they reference with a real link.'),
+                    desc: t('Notes in a range link only within the range, plus global notes and their real-link targets.'),
                 }),
-                toggleDef(t('Top-level folders have their own range by default'), 'scopeTopLevelAsScopes', {
-                    desc: t('When on, every top-level folder is its own range. When off, no top-level folder has one - list the folders you want under "Custom range folders" below.'),
+                toggleDef(t('Top-level folders as ranges by default'), 'scopeTopLevelAsScopes', {
+                    desc: t('On: each top-level folder is its own range. Off: list them under "Custom range folders" below.'),
                     visible: () => s.folderDictionaryIsolation,
                 }),
                 textAreaDef(t('Custom range folders'), 'scopeCustom', {
-                    desc: t('Folder paths that get their own dictionary range (one per line). A deeper path cancels the range of ALL its parent folders: writing "Work/Project A" turns "Work" and every folder above it back into plain folders (unrelated top-level ranges stay).'),
-                    placeholder: t('Folder paths (separated by new line)'),
+                    desc: t('Folders with their own range (one per line). A deeper path cancels all parent folder ranges.'),
+                    placeholder: t('Folder paths, one per line'),
                     visible: () => s.folderDictionaryIsolation,
                 }),
-                toggleDef(t('Notes in a range may link to their real link targets'), 'scopeIncludeRealLinkTargets', {
-                    desc: t('A note inside a range may also link to a file it references with a real [[link]], even when that file lives in another range. Direct targets only - nothing cascades.'),
+                toggleDef(t('Range notes may link to real-link targets'), 'scopeIncludeRealLinkTargets', {
+                    desc: t('Also link to files a note references with a real [[link]] in another range; direct targets only.'),
                     visible: () => s.folderDictionaryIsolation,
                 }),
                 // The item above turns link generation off "by directory"; this
@@ -485,33 +486,33 @@ export class LinkerSettingTab extends PluginSettingTab {
                 // note produces no links), the opposite of the target-side
                 // exclusions in the Exclusions group (which keep a note from being
                 // linked to). That is why they live here, not in Exclusions.
-                dropdownDef(t('Single-note opt-out'), 'linkIgnoreMode', {
+                dropdownDef(t('Disable links inside one note'), 'linkIgnoreMode', {
                     off: t('Off — no note can opt out'),
                     tag: t('By tag'),
                     property: t('By frontmatter property'),
                 }, {
-                    desc: t('Lets one note switch off virtual links inside itself (the opposite of "linker-exclude", which stops it being linked from elsewhere). Pick one method; the matching field below is used.'),
+                    desc: t('Render no virtual links inside one note (opposite of "Exclude this file"); pick one method below.'),
                 }),
-                textDef(t('Opt-out tag name'), 'linkIgnoreTag', {
-                    desc: t('Used when the method is "By tag": a note carrying this tag renders no virtual links at all. Put it in the frontmatter (tags: [linker-ignore]) or anywhere in the note as #linker-ignore.'),
+                textDef(t('Opt-out tag'), 'linkIgnoreTag', {
+                    desc: t('Used with "By tag": notes with this tag render no links (frontmatter or inline, nested too).'),
                     placeholder: 'linker-ignore',
                     visible: () => s.linkIgnoreMode === 'tag',
                 }),
-                textDef(t('Opt-out property name'), 'linkIgnoreProperty', {
-                    desc: t('Used when the method is "By frontmatter property": a note with this property set to true renders no virtual links at all. Usage: add "linker-ignore: true" to the note frontmatter.'),
+                textDef(t('Opt-out property'), 'linkIgnoreProperty', {
+                    desc: t('Used with "By frontmatter property": notes with this property set to true render no virtual links.'),
                     placeholder: 'linker-ignore',
                     visible: () => s.linkIgnoreMode === 'property',
                 }),
                 textDef(t('Tag to include file'), 'tagToIncludeFile', {
-                    desc: t('Tag to explicitly include the file for the linker.'),
+                    desc: t('Include a file even outside glossary folders (the exclude tag wins if both are set).'),
                     visible: adv,
                 }),
                 textDef(t('Tag to ignore file'), 'tagToExcludeFile', {
-                    desc: t('Tag to ignore the file for the linker.'),
+                    desc: t('Files with this tag are excluded from virtual linking.'),
                     visible: adv,
                 }),
                 textAreaDef(t('Excluded file extensions'), 'excludedExtensions', {
-                    desc: t('File extensions to exclude from virtual linking (one per line or comma separated)'),
+                    desc: t('File extensions excluded from virtual linking (one per line or comma separated).'),
                     visible: adv,
                 }),
             ]),
@@ -519,32 +520,32 @@ export class LinkerSettingTab extends PluginSettingTab {
             // ---------- Exclusions ----------
             groupDef(t('Exclusions'), [
                 toggleDef(t('Auto-exclude renamed duplicates'), 'autoExcludeContainedCopies', {
-                    desc: t('When enabled, if one note\'s file name fully contains another note\'s file name (e.g. "教育教学" and "教育教学附件") and both notes start with the same first sentence, the longer-named note is automatically excluded from virtual linking (treated like a linker-exclude note). This keeps a copied-and-renamed duplicate from producing links. Off by default.'),
+                    desc: t('Exclude the longer name when its name contains another\'s and both share the first sentence. Off by default.'),
                     visible: adv,
                 }),
                 textAreaDef(t('Exclude by file name prefix/suffix'), 'filenameAffixExclusions', {
-                    desc: t('Notes whose file name starts or ends with any of these words or symbols (comma separated) are excluded from virtual linking, like a linker-exclude note.'),
-                    placeholder: 'e.g. 副本, 草稿, _',
+                    desc: t('Exclude notes whose name starts or ends with one of these words or symbols (comma separated).'),
+                    placeholder: '如：副本、草稿、_',
                     visible: adv,
                 }),
                 textAreaDef(t('Excluded keywords'), 'excludedKeywords', {
-                    desc: t('Keywords to exclude from virtual linking (comma separated). Files/aliases or headings matching these keywords will not be linked.'),
+                    desc: t('Keywords excluded from linking (comma separated); matching files, aliases or headings are skipped.'),
                     visible: adv,
                 }),
                 toggleDef(t('Per-note excluded keywords'), 'perNoteExcludeKeywords', {
-                    desc: t('When enabled, the global excluded keywords only apply to notes that opt in via a frontmatter property. When disabled, excluded keywords apply to all notes. Usage: add "fakelink-exclude: true" to a note\'s frontmatter to opt in for that note.'),
+                    desc: t('Apply global excluded keywords only to notes that opt in via frontmatter; off applies to every note.'),
                     visible: () => !s.includeAllFiles || s.advancedSettings,
                 }),
                 textDef(t('Frontmatter exclusion property'), 'frontmatterExcludeProperty', {
-                    desc: t('The frontmatter property name to check. Only notes with this property set to true will have the global excluded keywords applied. Default: fakelink-exclude.'),
+                    desc: t('Frontmatter property to check; default fakelink-exclude.'),
                     visible: () => s.perNoteExcludeKeywords,
                 }),
                 toggleDef(t('Enable frontmatter exclude list'), 'enableFrontmatterExcludeList', {
-                    desc: t('When enabled, each note can define excluded keywords in its frontmatter. These keywords will not be linked anywhere (added on top of the global excluded keywords). Usage: add "fakelink-exclude-keywords: [keyword1, keyword2]" or "fakelink-exclude-keywords: keyword1, keyword2" to a note\'s frontmatter.'),
+                    desc: t('Let notes add excluded keywords in frontmatter (on top of the global list); property name below.'),
                     visible: adv,
                 }),
                 textDef(t('Frontmatter exclude list property'), 'frontmatterExcludeListProperty', {
-                    desc: t('The frontmatter property name for per-note excluded keyword lists. Default: fakelink-exclude-keywords.'),
+                    desc: t('Frontmatter property for per-note excluded keyword lists; default fakelink-exclude-keywords.'),
                     visible: () => s.enableFrontmatterExcludeList,
                 }),
                 // While a table cell is open for editing, links block the cursor and
@@ -552,27 +553,27 @@ export class LinkerSettingTab extends PluginSettingTab {
                 // edited render no link, so its text stays plain and can be typed
                 // into normally.
                 toggleDef(t('No links in the cell being edited'), 'tableLinkSuppression', {
-                    desc: t('While a table cell is open for editing, no virtual links are rendered inside that cell, so the text stays plain and can be typed into normally. The other cells keep their links. Everything comes back when you leave the cell. Live Preview tables only.'),
+                    desc: t('Live Preview tables only: the edited cell hides virtual links; other cells keep theirs.'),
                 }),
             ]),
 
             // ---------- Special syntax ----------
             groupDef(t('Special syntax'), [
-                toggleDef(t('Bare internal link syntax'), 'enableInternalLinkSyntax', {
-                    desc: t('When enabled, plain text like "note#heading", "note#^block-id", or "note#heading|alias" is treated as a virtual link. Append "|alias" to set a custom display name. Links end at a space or punctuation; letters/digits directly after the alias become part of it, so add a space before them if needed.'),
+                toggleDef(t('Unbracketed internal link syntax'), 'enableInternalLinkSyntax', {
+                    desc: t('Treat note#heading or note#^block-id as links; |alias sets the label; ends at space or punctuation.'),
                 }),
-                toggleDef(t('Context-aware header disambiguation'), 'enableContextDisambiguation', {
-                    desc: t('When a heading name exists in multiple notes, prefer the note whose file name (or alias) appears closest to the match in the current paragraph. This keeps links pointing to the most relevant note instead of listing all of them.'),
+                toggleDef(t('Context-aware heading matching'), 'enableContextDisambiguation', {
+                    desc: t('For a heading in several notes, prefer the note whose name or alias appears nearest.'),
                 }),
                 toggleDef(t('Exclude text between symbols'), 'enableSymbolExclusion', {
-                    desc: t('When enabled, text between the configured start and end symbols (e.g. { ... }) will not produce virtual links. Separate multiple symbol pairs with commas (e.g. start "{,（" end "},）"). Useful for pandoc citations or other special syntax.'),
+                    desc: t('Text between start and end symbols (e.g. { ... }) produces no links; separate pairs with commas.'),
                 }),
                 textDef(t('Exclusion start symbol'), 'excludeSymbolStart', {
-                    desc: t('Symbol marking the start of the excluded text. Separate multiple symbols with commas (matched positionally with the end symbols). Each must differ from its corresponding end symbol.'),
+                    desc: t('Start symbol of excluded text; comma-separated symbols pair with end symbols by position.'),
                     visible: () => s.enableSymbolExclusion,
                 }),
                 textDef(t('Exclusion end symbol'), 'excludeSymbolEnd', {
-                    desc: t('Symbol marking the end of the excluded text. Separate multiple symbols with commas (matched positionally with the start symbols). Each must differ from its corresponding start symbol.'),
+                    desc: t('End symbol of excluded text; comma-separated symbols pair with start symbols by position.'),
                     visible: () => s.enableSymbolExclusion,
                 }),
             ]),
@@ -580,21 +581,21 @@ export class LinkerSettingTab extends PluginSettingTab {
             // ---------- Line jumping ----------
             groupDef(t('Line jumping'), [
                 toggleDef(t('Jump to line on adv-uri click'), 'jumpEnabled', {
-                    desc: t('When enabled, FakeLink registers the obsidian://adv-uri protocol and handles line jumping itself, including links fired from external apps (e.g. a browser or a custom obsidianjump:// handler). Obsidian allows only ONE plugin to handle this protocol, so you must NOT enable the Advanced URI plugin at the same time — keep it disabled, otherwise one of the two plugins will fail to load. Generate line links via the right-click menu "Copy line link (adv-uri)".'),
+                    desc: t('Handle adv-uri jumps (disable Advanced URI plugin; only one allowed). Copy line links via right-click menu.'),
                     visible: adv,
                 }),
-                toggleDef(t('Self-heal line links'), 'lineLinkSelfHeal', {
-                    desc: t('When enabled, copied line links also store the text of the target line. If the note is edited and line numbers drift, the jump re-finds the line by its text instead of landing on the wrong line. Works for both plain and aliased line links. Line links copied before enabling this have no anchor and keep the old behavior.'),
+                toggleDef(t('Relocate moved lines by text'), 'lineLinkSelfHeal', {
+                    desc: t('Line links also store target line text, so jumps survive line shifts. Older links use line numbers.'),
                     visible: () => s.advancedSettings && s.jumpEnabled,
                 }),
                 numberDef(t('Line jump wait limit (seconds)'), 'lineJumpWaitSeconds', {
-                    desc: t('The maximum time (in SECONDS) to wait for the target file to render before positioning the cursor. Small files jump almost immediately; large files wait up to this limit. The number you type is the number of seconds (8 = 8 seconds); 0 means do not wait.'),
+                    desc: t('Max seconds to wait for the target file to render before placing the cursor; 0 means no wait.'),
                     min: 0,
                     max: 60,
                     visible: () => s.advancedSettings && s.jumpEnabled,
                 }),
                 toggleDef(t('Open in new tab'), 'jumpOpenInNewTab', {
-                    desc: t('When the target file is not already open, open it in a new tab. When off, the current tab is reused.'),
+                    desc: t('Open the target in a new tab if not already open; off reuses the current tab.'),
                     visible: () => s.advancedSettings && s.jumpEnabled,
                 }),
             ]),
@@ -602,30 +603,33 @@ export class LinkerSettingTab extends PluginSettingTab {
             // ---------- References ----------
             groupDef(t('References'), [
                 numberDef(t('Maximum references to show'), 'maxReferenceCount', {
-                    desc: t('The maximum number of reference markers [1][2]... shown after a virtual link. When a link has more references, a "..." indicator is shown.'),
+                    desc: t('Maximum reference markers shown after a virtual link; more references show as "...".'),
                     min: 1,
                     max: 20,
                 }),
                 numberDef(t('Hide link when references exceed'), 'maxReferencesToHideLink', {
-                    desc: t('When the total number of matching files (names + aliases + headers) exceeds this threshold, the virtual link will not be displayed.'),
+                    desc: t('Hide the virtual link when matching files (names, aliases, headings) exceed this count.'),
                     min: 1,
                     max: 50,
                 }),
                 toggleDef(t('Always show multiple references'), 'alwaysShowMultipleReferences', {
-                    desc: t('If toggled, if there are multiple matching notes, all references are shown behind the match. If not toggled, the references are only shown if hovering over the match.'),
+                    desc: t('Always show all references after a match; when off, they show on hover only.'),
                 }),
             ]),
 
             // ---------- Conversion ----------
             groupDef(t('Conversion'), [
-                toggleDef(t('Skip links with multiple targets (batch convert)'), 'skipMultipleTargets', {
-                    desc: t('When using "Convert all virtual links to real links (preview)", virtual links that point to more than one note are skipped so you can convert them one by one manually. When off, they are included but unchecked by default and only the first target is converted.'),
+                toggleDef(t('Skip multi-target links in batch convert'), 'skipMultipleTargets', {
+                    desc: t('Skip links with several targets in batch conversion; when off, convert them to the first target.'),
+                }),
+                toggleDef(t('Convert links inside tables'), 'convertTableLinks', {
+                    desc: t('Let the current-note preview, selection conversion and "Convert all links of this keyword" convert links in table cells. Multi-note, folder and vault batch conversion still skips tables.'),
                 }),
                 toggleDef(t('Use default link style for conversion'), 'useDefaultLinkStyleForConversion', {
-                    desc: t('If toggled, the default link style will be used for the conversion of virtual links to real links.'),
+                    desc: t('Use the default link style when converting virtual links to real links.'),
                 }),
                 toggleDef(t('Use [[wikilinks]]'), 'useWikilinks', {
-                    desc: t('If toggled, the virtual links will be created as wikilinks instead of Markdown links.'),
+                    desc: t('Convert virtual links to wikilinks instead of Markdown links.'),
                     visible: () => !s.useDefaultLinkStyleForConversion,
                 }),
                 dropdownDef(t('Link format'), 'linkFormat', {
@@ -633,7 +637,7 @@ export class LinkerSettingTab extends PluginSettingTab {
                     'relative': t('Relative'),
                     'absolute': t('Absolute'),
                 }, {
-                    desc: t('The format of the generated links.'),
+                    desc: t('Path format for converted links.'),
                     visible: () => !s.useDefaultLinkStyleForConversion,
                 }),
             ]),
@@ -641,74 +645,74 @@ export class LinkerSettingTab extends PluginSettingTab {
             // ---------- Appearance ----------
             groupDef(t('Appearance'), [
                 toggleDef(t('Background'), 'backgroundHighlight', {
-                    desc: t('Master switch for the look below. Each part of it can then be switched off separately with the toggles under it, so you keep only what you want instead of getting everything at once. Off by default; every colour is a CSS variable (--fakelink-...).'),
+                    desc: t('Master switch for the options below (off by default). Each part can be toggled separately.'),
                 }),
                 toggleDef(t('Overall tint'), 'backgroundTint', {
-                    desc: t('The very faint background colour of the app surfaces (aliceblue in light themes, dark grey in dark ones). Also feeds Obsidian own --background-* variables, so themes that read them follow along.'),
+                    desc: t('Faint surface tint (aliceblue light, dark grey dark); overrides Obsidian --background-* variables.'),
                     visible: () => s.backgroundHighlight,
                 }),
                 toggleDef(t('Line and block tint'), 'backgroundLines', {
-                    desc: t('Light blue background on list lines, on tab-indented lines (and the line above them), on tables and on callouts. All four use one colour - set its opacity with the strength slider below. Every callout type gets it, not just "note".'),
+                    desc: t('Light blue tint on list, indented (and the line above), table and all callout types.'),
                     visible: () => s.backgroundHighlight,
                 }),
-                sliderDef(t('Background tint strength'), 'backgroundLineOpacity', 0, 60, 1, {
-                    desc: t('Opacity of the light blue tint on list / indented / table / callout lines. 10 is the default.'),
+                sliderDef(t('Line and block tint strength'), 'backgroundLineOpacity', 0, 60, 1, {
+                    desc: t('Opacity of the light blue tint on list, indented, table and callout lines. Default 10.'),
                     visible: () => s.backgroundHighlight && s.backgroundLines,
                 }),
                 toggleDef(t('Cursor line'), 'backgroundCursorLine', {
-                    desc: t('Marks the cursor line: its line number gets a colour chip and, when the pseudo-3D band is on, the line gets a subtle raised band. Also colours the caret.'),
+                    desc: t('Marks the cursor line: line-number chip, caret colour, and a raised band with pseudo-3D on.'),
                     visible: () => s.backgroundHighlight,
                 }),
                 toggleDef(t('Pseudo-3D band'), 'cursorLinePseudo3d', {
-                    desc: t('Adds a subtle raised band across the cursor line (a light top edge and a dark bottom edge). Turn it off if the band moving with the caret feels tiring.'),
+                    desc: t('Adds a subtle raised band on the cursor line (light top, dark bottom). Turn off if distracting.'),
                     visible: () => s.backgroundHighlight && s.backgroundCursorLine,
                 }),
                 colorDef(t('Cursor line colour'), 'cursorLineColor', {
-                    desc: t('Colour for the cursor-line line number chip and the pseudo-3D band. Leave empty to use the caret colour.'),
+                    desc: t('Colour for the line-number chip and the pseudo-3D band; leave empty to use the caret colour.'),
                     visible: () => s.backgroundHighlight && s.backgroundCursorLine,
                 }),
                 sliderDef(t('Cursor line strength'), 'cursorLineOpacity', 0, 100, 1, {
-                    desc: t('Strength of the cursor-line marks (line number chip and the pseudo-3D band). 35 is the default.'),
+                    desc: t('Strength of the cursor-line marks (line number chip and pseudo-3D band). Default 35.'),
                     visible: () => s.backgroundHighlight && s.backgroundCursorLine,
                 }),
                 toggleDef(t('Tab accent'), 'backgroundTabAccent', {
-                    desc: t('Makes the active tab header stand out: a raised background, an accent-coloured underline and label, a bolder label and a soft shadow.'),
+                    desc: t('Highlights the active tab: raised background, accent underline and label, bold text and soft shadow.'),
                     visible: () => s.backgroundHighlight,
                 }),
                 toggleDef(t('Unfocused mask'), 'backgroundUnfocusedMask', {
-                    desc: t('Dims the workspace with a gentle mask while the Obsidian window is not focused, so it stays obvious which window you are typing into.'),
+                    desc: t('Dims the workspace while the Obsidian window is unfocused, so you can tell where you are typing.'),
                     visible: () => s.backgroundHighlight,
                 }),
                 toggleDef(t('Color-only display'), 'colorOnlyDisplay', {
-                    desc: t('When enabled, virtual links are shown in a custom text color instead of the default background shadow.'),
+                    desc: t('Show virtual links in a custom text color instead of the default background shadow.'),
                 }),
                 toggleDef(t('No hover preview for virtual links'), 'disableVirtualLinkPreview', {
-                    desc: t('When enabled, hovering a virtual link no longer opens a page preview / Hover Editor popover. Virtual links are rendered by this plugin rather than written in the note, so the popover can be unwanted while reading; clicking still opens the note. Off by default. Tip: to keep previews but only when you ask for them, turn on "Require Ctrl/Cmd to trigger" in the core Page preview plugin settings instead.'),
+                    desc: t('Disable hover preview for virtual links; clicking still opens them. Off by default.'),
                 }),
-                colorDef(t('Header link color'), 'headerVirtualLinkColor', {
-                    desc: t('Color for header virtual links (e.g., #517ea0).'),
+                colorDef(t('Heading link color'), 'headerVirtualLinkColor', {
+                    desc: t('Color for heading virtual links (e.g. #517ea0).'),
                 }),
                 colorDef(t('Note link color'), 'noteVirtualLinkColor', {
-                    desc: t('Color for note and alias virtual links (e.g., #c0392b).'),
+                    desc: t('Color for note and alias virtual links (e.g. #c0392b).'),
                 }),
                 colorDef(t('Fuzzy link base color'), 'fuzzyBaseColor', {
-                    desc: t('Base color for fuzzy matches. It is mixed with the header / note color, so a fuzzy link looks like a tinted version of its exact-match counterpart.'),
+                    desc: t('Base color for fuzzy matches, mixed with the heading or note color.'),
                 }),
-                sliderDef(t('Fuzzy color mix'), 'fuzzyColorMixRatio', 0, 100, 5, {
-                    desc: t('How much of the fuzzy base color is mixed in. 0% = fuzzy links use the normal colors (feature off); 100% = fuzzy links use the base color only; 50% = an even blend, keeping the header/note hue while tinting it.'),
+                sliderDef(t('Fuzzy color mix ratio'), 'fuzzyColorMixRatio', 0, 100, 5, {
+                    desc: t('Fuzzy base color mix: 0% normal colors, 50% even blend, 100% base color only.'),
                 }),
                 toggleDef(t('Alternative display style'), 'alternativeDisplayStyle', {
-                    desc: t('When enabled, strikethrough is replaced with underline, and %%comments%% are collapsed into small dots that expand on the active line.'),
+                    desc: t('Replace strikethrough with underline; collapse %%comments%% to dots that expand on the active line.'),
                     visible: adv,
                 }),
                 toggleDef(t('Apply default link styling'), 'applyDefaultLinkStyling', {
-                    desc: t('If toggled, the default link styling will be applied to virtual links. Furthermore, you can style the links yourself with a CSS-snippet affecting the class `virtual-link`. (Find the CSS snippet directory at Appearance -> CSS Snippets -> Open snippets folder)'),
+                    desc: t('Apply default link styling to virtual links; override via the .virtual-link CSS class.'),
                 }),
                 textDef(t('Virtual link suffix'), 'virtualLinkSuffix', {
-                    desc: t('The suffix to add to auto generated virtual links.'),
+                    desc: t('Suffix appended to auto-generated virtual links.'),
                 }),
                 textDef(t('Virtual link suffix for aliases'), 'virtualLinkAliasSuffix', {
-                    desc: t('The suffix to add to auto generated virtual links for aliases.'),
+                    desc: t('Suffix appended to virtual links matched through aliases.'),
                 }),
             ]),
         ];

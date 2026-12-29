@@ -45,3 +45,10 @@ node scripts/check-news.mjs
 - 该时间之后新建或更新的 issues、别人开的 PR、别人合并的 PR。
 
 只报告，不自行回复、关闭、合并或处理；有则在最终回复里提示「账号下有新消息，请去看一下」并简述可见内容，没有则如实说明无新动态。
+
+## 副屏规则（2026-12-29 用户要求，三个工作区一致）
+- **Obsidian UI 测试实例**（`scripts/test-obsidian.ps1` → `scripts/launch-test-obsidian.mjs` → `scripts/test-obsidian-open.mjs`）一律放到**副屏**（非主显示器；当前为竖屏 1440×2560，坐标 -1440,-944，窗口 1400×1900），**绝不最大化覆盖主屏**，且**从第一帧就在副屏、绝不在主屏闪一下/白一下，也绝不弹设置页或「信任仓库作者」**：
+  - `launch-test-obsidian.mjs` 用 `spawn(..., { windowsHide: true, detached: true })` 启动，30ms 轮询 CDP 并调用 `scripts/secondary-display.mjs` 的 `PLACE_ON_SECONDARY_JS` 移动所有窗口；窗口保持隐藏直到 `test-obsidian-open.mjs` 完成后由 `REVEAL_WINDOWS_JS` 显示（避免 Obsidian 自身 `ready-to-show` 造成空白白闪）；`move()` 只在坐标变化时 `setBounds`，localStorage 只在值变化时写；`browser-window-created` + `show` 钩子接管后续窗口。
+  - `UserData/obsidian.json` 必须写**无 BOM UTF-8**（`[System.IO.File]::WriteAllText(..., New-Object System.Text.UTF8Encoding($false))`），保留固定 vault ID 与 ts；PowerShell 5.1 `Set-Content -Encoding UTF8` 的 BOM 会让 Obsidian 每次重新注册库并弹信任/设置窗口。
+  - 几何缓存到 `%LOCALAPPDATA%\faketime-community-check-profile\secondary-display.json`；无副屏时只允许主屏左上角 1200×900 小窗口。
+- **release 后的 community check 专用 Edge** 用 `.\scripts\open-community-edge.ps1 -PluginId <plugin-id>` 启动（带 `--window-position` / `--window-size`），同样放副屏；不要直接无参数启动 Edge 让窗口盖住主屏。

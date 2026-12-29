@@ -57,7 +57,7 @@ export async function copyLineUri(
         await navigator.clipboard.writeText(`[${line}](${uri})`);
         new Notice(t('Line link copied'));
     } catch {
-        new Notice(t('Failed to copy line link'));
+        new Notice(t('Couldn\'t copy line link; please retry.'));
     }
 }
 

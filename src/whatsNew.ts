@@ -12,14 +12,16 @@ import { t } from './lang/helpers';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.24.41';
+export const WHATS_NEW_VERSION = '1.24.42';
 
 /**
  * Each entry is the English original - t() turns it into Chinese when the UI
  * language is Chinese, so there is nothing to keep in sync by hand.
  */
 const WHATS_NEW: string[] = [
-    'Maintenance release: nothing changes on screen. Two span elements in the batch conversion dialog now use Obsidian\'s createSpan helper to clear the remaining source-code warning from the community review.',
+    'New right-click item "Convert all links of this keyword in this document": converts every virtual link with the same keyword in the current note, including table cells when enabled.',
+    'New setting "Convert links inside tables" (on by default): single-note conversion can now handle table cells and escapes the pipe character so tables stay intact. Multi-note, folder and vault batch conversion still skips tables.',
+    'The settings page and batch conversion dialogs have a cleaner layout and shorter copy, with consistent Chinese/English terminology.',
 ];
 
 export class WhatsNewModal extends Modal {
@@ -31,7 +33,7 @@ export class WhatsNewModal extends Modal {
         const { contentEl } = this;
         contentEl.empty();
         contentEl.addClass('fakelink-whats-new');
-        contentEl.createEl('h2', { text: `${t('What is new')} · ${this.version}` });
+        contentEl.createEl('h2', { text: `${t('What\'s new')} · ${this.version}` });
 
         const list = contentEl.createEl('ul');
         list.addClass('fakelink-whats-new-list');
@@ -40,7 +42,7 @@ export class WhatsNewModal extends Modal {
         }
 
         new Setting(contentEl).addButton((b) => b
-            .setButtonText(t('See the full release notes'))
+            .setButtonText(t('See full release notes'))
             .setCta()
             .onClick(() => {
                 window.open(`https://github.com/godfatherlg/fakelink/releases/tag/${this.version}`, '_blank');
