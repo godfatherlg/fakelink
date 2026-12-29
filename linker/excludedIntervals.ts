@@ -91,13 +91,13 @@ export function buildExcludedIntervals(text: string): IntervalTree {
         }
 
         // Math: $$...$$ block, or $...$ inline.
-        if (ch === '$') {
+        if (ch === '$' && !isEscapedAt(text, i)) {
             if (text[i + 1] === '$') {
                 const close = text.indexOf('$$', i + 2);
                 if (close !== -1) { add(i, close + 2); i = close + 2; continue; }
-            } else {
-                const close = text.indexOf('$', i + 1);
-                if (close !== -1 && close > i + 1) { add(i, close + 1); i = close + 1; continue; }
+            } else if (isInlineMathOpener(text, i)) {
+                const close = findInlineMathClose(text, i);
+                if (close !== -1) { add(i, close + 1); i = close + 1; continue; }
             }
         }
 
@@ -126,6 +126,53 @@ export function buildExcludedIntervals(text: string): IntervalTree {
     for (const [from, to] of findUrlRanges(text)) add(from, to);
 
     return tree;
+}
+
+/** True when the character at `index` is preceded by an odd number of
+ *  backslashes, i.e. it is backslash-escaped. */
+function isEscapedAt(text: string, index: number): boolean {
+    let backslashes = 0;
+    for (let i = index - 1; i >= 0 && text[i] === '\\'; i--) backslashes++;
+    return (backslashes & 1) === 1;
+}
+
+/** Obsidian's inline-math opener rule: it may not be followed by a space or
+ *  tab, so currency like "$ 5" and "$ 5$" stays ordinary text. */
+function isInlineMathOpener(text: string, index: number): boolean {
+    const next = text[index + 1];
+    return next !== undefined && next !== ' ' && next !== '\t';
+}
+
+/** True when the newline at `newlineIndex` ends a paragraph (a blank line or
+ *  the start of a new block-level construct). Inline math may span the soft
+ *  line breaks of one paragraph, but must not pair across blocks: a lone "$"
+ *  used as punctuation used to pair with a "$" hundreds of lines later and
+ *  exclude everything in between from linking and conversion. */
+function isParagraphBreakAt(text: string, newlineIndex: number): boolean {
+    let k = newlineIndex + 1;
+    while (k < text.length && (text[k] === ' ' || text[k] === '\t' || text[k] === '\r')) k++;
+    if (k >= text.length || text[k] === '\n') return true;
+    const lineEnd = text.indexOf('\n', k);
+    const line = text.slice(k, lineEnd === -1 ? text.length : lineEnd);
+    return /^(?:#{1,6}(?:[ \t]|$)|>|[-*+][ \t]|\d+[.)][ \t]|```|~~~|(?:---|\*\*\*|___)[ \t]*$)/.test(line);
+}
+
+/** Find the closing "$" of an inline formula opened at `open`, following
+ *  Obsidian's rules: the close cannot be preceded by a space or tab, must not
+ *  be followed by a digit, can be backslash-escaped, and the formula cannot
+ *  cross a paragraph boundary. Returns -1 when there is no valid close. */
+function findInlineMathClose(text: string, open: number): number {
+    for (let j = open + 1; j < text.length; j++) {
+        const c = text[j];
+        if (c === '\n' && isParagraphBreakAt(text, j)) return -1;
+        if (c !== '$' || isEscapedAt(text, j)) continue;
+        const prev = text[j - 1];
+        const next = text[j + 1];
+        if (prev === ' ' || prev === '\t') continue;
+        if (next !== undefined && next >= '0' && next <= '9') continue;
+        return j;
+    }
+    return -1;
 }
 
 /** CJK ideographs, kana and Hangul: prose characters that may follow a URL

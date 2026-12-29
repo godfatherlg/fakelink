@@ -433,6 +433,31 @@ test('content of fenced code blocks is excluded', () => {
 });
 
 console.log('');
+console.log('inline math exclusion');
+
+test('an unmatched dollar sign does not exclude a later paragraph', () => {
+    // Regression: the lone "$" in format note paired with the first "$" of a
+    // later "$公式$" across many blocks, excluding most of the note from the
+    // conversion scan.
+    const text = 'price $ is literal\n\nplain git here\n\nformula $x$ and git after';
+    assert.equal(isExcluded(text, 'git', text.indexOf('plain')), false);
+    assert.equal(isExcluded(text, 'x', text.indexOf('formula')), true);
+    assert.equal(isExcluded(text, 'git', text.lastIndexOf('git')), false);
+});
+
+test('inline math follows Obsidian delimiter rules', () => {
+    const sameLine = 'see $x$ and git';
+    assert.equal(isExcluded(sameLine, 'x'), true);
+    assert.equal(isExcluded(sameLine, 'git'), false);
+    const spaced = 'a $ x$ b and git';
+    assert.equal(isExcluded(spaced, 'x'), false);
+    const escaped = 'cost \\$5 and $x$ end';
+    assert.equal(isExcluded(escaped, 'x'), true);
+    const multiLine = 'line $a +\nb$ tail git';
+    assert.equal(isExcluded(multiLine, 'a +'), true);
+});
+
+console.log('');
 console.log('bare URLs are never linked or converted');
 
 function urlRangeTexts(text) {
