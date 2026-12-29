@@ -114,8 +114,8 @@ export function containsAcceptedOccurrence(
         const end = index + needle.length;
         const before = index === 0 ? '' : text[index - 1];
         const after = end >= text.length ? '' : text[end];
-        const startsAtWordBoundary = index === 0 || PrefixTree.checkWordBoundary(before);
-        const endsAtWordBoundary = end >= text.length || PrefixTree.checkWordBoundary(after);
+        const startsAtWordBoundary = PrefixTree.isWordBoundaryForMatch(needle, before);
+        const endsAtWordBoundary = PrefixTree.isWordBoundaryForMatch(needle, after);
         if (PrefixTree.shouldAcceptWordMatch(settings, needle, startsAtWordBoundary, endsAtWordBoundary)) {
             return true;
         }
@@ -143,7 +143,7 @@ function acceptsOccurrence(ctx: FirstOccurrenceContext, position: number, needle
     const before = position === 0 ? '' : text[position - 1];
     const end = position + needle.length;
     const after = end >= text.length ? '' : text[end];
-    const startsAtWordBoundary = position === 0 || PrefixTree.checkWordBoundary(before);
-    const endsAtWordBoundary = end >= text.length || PrefixTree.checkWordBoundary(after);
+    const startsAtWordBoundary = PrefixTree.isWordBoundaryForMatch(needle, before);
+    const endsAtWordBoundary = PrefixTree.isWordBoundaryForMatch(needle, after);
     return PrefixTree.shouldAcceptWordMatch(ctx.settings, needle, startsAtWordBoundary, endsAtWordBoundary);
 }

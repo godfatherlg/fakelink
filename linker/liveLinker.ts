@@ -995,11 +995,12 @@ class AutoLinkerPlugin implements PluginValue {
                             // Decide whether to keep this match under the word-boundary
                             // settings. CJK matches as a substring; the toggles only
                             // shape space-separated scripts (English etc.).
+                            const endsAtWordBoundary = PrefixTree.isWordBoundaryForMatch(node.value, char);
                             if (!PrefixTree.shouldAcceptWordMatch(
                                 this.settings,
                                 node.value,
                                 node.startsAtWordBoundary,
-                                isWordBoundary
+                                endsAtWordBoundary
                             )) {
                                 continue;
                             }
@@ -1053,7 +1054,7 @@ class AutoLinkerPlugin implements PluginValue {
                                     aTo,
                                     filteredFiles,
                                     node.type,
-                                    !isWordBoundary,
+                                    !endsAtWordBoundary,
                                     this.settings,
                                     this.plugin, // Add plugin parameter
                                     node.headerId

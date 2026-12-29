@@ -1705,14 +1705,17 @@ export class PrefixTree {
         for (let variant = 0; variant < (cased ? 2 : 1); variant++) {
             const c = variant === 0 ? char : lower;
             const isBoundary = PrefixTree.checkWordBoundary(c);
+            const isUnspaced = UNSPACED_SCRIPT_RE.test(c);
             // An unspaced-script char (Han / kana / Hangul) must also start a new
             // match: those scripts have no word boundaries, so without this a
             // keyword buried mid-text ("牙痛" in "我牙痛了") is never scanned when
             // the boundary/prefix/suffix toggles are all off (issue #20 follow-up).
+            // A following spaced-script keyword also starts at a boundary: a CJK
+            // neighbour separates the English word even without a space ("见task note").
             if ((this.settings.matchAnyPartsOfWords || isBoundary || this.settings.matchEndOfWords
-                || UNSPACED_SCRIPT_RE.test(c))
+                || isUnspaced)
                 && !rootQueued) {
-                newNodes.push(new VisitedPrefixNode(this.root, true, isBoundary));
+                newNodes.push(new VisitedPrefixNode(this.root, true, isBoundary || isUnspaced));
                 rootQueued = true;
             }
 
@@ -1771,6 +1774,21 @@ export class PrefixTree {
         }
         if (PrefixTree.isCjkLetterCode(code)) return false;
         return PrefixTree.WORD_BOUNDARY_RE.test(char);
+    }
+
+    /**
+     * Whether `neighbor` is a word boundary for `matchedText`.
+     *
+     * Spaced-script keywords (English etc.) treat an adjacent CJK / kana /
+     * Hangul character as a boundary even without a space, because those
+     * scripts do not separate words with spaces ("见task note"). Unspaced-script
+     * keywords keep the plain boundary result, so their substring behaviour is
+     * unchanged.
+     */
+    static isWordBoundaryForMatch(matchedText: string, neighbor: string | undefined): boolean {
+        if (!neighbor) return true;
+        if (PrefixTree.checkWordBoundary(neighbor)) return true;
+        return !UNSPACED_SCRIPT_RE.test(matchedText) && UNSPACED_SCRIPT_RE.test(neighbor);
     }
 
     /** Letter blocks that make up most Chinese, Japanese and Korean text. */
