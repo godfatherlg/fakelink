@@ -354,7 +354,81 @@ export function findMarkdownViewForElement(el: Element, app: App): MarkdownView 
     return null;
 }
 
-export function convertVirtualLinkToReal(linkElement: Element, target: TAbstractFile, app: App, settings: LinkerPluginSettings): void {
+/** Build the real-link text for `target` as it would be written into the note.
+ *  Shared by the conversion itself and the target picker preview so the shown
+ *  "after" text matches what will actually be written. */
+export function buildRealLinkReplacement(
+    app: App,
+    settings: LinkerPluginSettings,
+    target: TFile,
+    sourcePath: string,
+    text: string,
+    headerId: string | null | undefined,
+    inTable = false
+): string {
+    let absolutePath = target.path;
+    const relDir = relative(dirname(sourcePath), dirname(absolutePath));
+    let relativePath = (relDir ? relDir + '/' : '') + basename(absolutePath);
+    relativePath = relativePath.replace(/\\/g, '/');
+
+    const replacementPath = app.metadataCache.fileToLinktext(target, sourcePath);
+    const lastPart = replacementPath.split('/').pop();
+    const shortestFile = app.metadataCache.getFirstLinkpathDest(lastPart || '', '');
+    let shortestPath = shortestFile?.path === target.path ? lastPart : absolutePath;
+
+    const pathSuffix = headerId ? `#${headerId}` : '';
+    if (!replacementPath.endsWith('.md')) {
+        if (absolutePath.endsWith('.md')) {
+            absolutePath = absolutePath.slice(0, -3);
+        }
+        if (shortestPath && shortestPath.endsWith('.md')) {
+            shortestPath = shortestPath.slice(0, -3);
+        }
+        if (relativePath.endsWith('.md')) {
+            relativePath = relativePath.slice(0, -3);
+        }
+    }
+    absolutePath += pathSuffix;
+    shortestPath += pathSuffix;
+    relativePath += pathSuffix;
+
+    const useMarkdownLinks = settings.useDefaultLinkStyleForConversion
+        ? settings.defaultUseMarkdownLinks
+        : settings.useMarkdownLinks;
+    const linkFormat = settings.useDefaultLinkStyleForConversion
+        ? settings.defaultLinkFormat
+        : settings.linkFormat;
+    const createLink = (targetPath: string, linkText: string, markdownStyle: boolean) => {
+        if (markdownStyle) {
+            return `[${linkText}](${targetPath})`;
+        }
+        return `[[${targetPath}|${linkText}]]`;
+    };
+
+    let replacement: string;
+    if (replacementPath === text && linkFormat === 'shortest') {
+        replacement = useMarkdownLinks
+            ? `[${text}](${replacementPath + pathSuffix})`
+            : `[[${replacementPath + pathSuffix}]]`;
+    } else if (linkFormat === 'relative') {
+        replacement = createLink(relativePath, text, useMarkdownLinks);
+    } else if (linkFormat === 'absolute') {
+        replacement = createLink(absolutePath, text, useMarkdownLinks);
+    } else {
+        // shortest (default), and the fallback for any unrecognised value so an
+        // old or migrated setting can never leave `replacement` empty.
+        replacement = createLink(shortestPath || absolutePath, text, useMarkdownLinks);
+    }
+    return inTable ? replacement.replace(/\|/g, '\\|') : replacement;
+}
+
+export function convertVirtualLinkToReal(
+    linkElement: Element,
+    target: TAbstractFile,
+    app: App,
+    settings: LinkerPluginSettings,
+    headerIdOverride?: string
+): void {
     // Get from and to position from the element
     const from = parseInt(linkElement.getAttribute('from') || '-1');
     const to = parseInt(linkElement.getAttribute('to') || '-1');
@@ -383,85 +457,12 @@ export function convertVirtualLinkToReal(linkElement: Element, target: TAbstract
         return;
     }
 
-    let absolutePath = target.path;
-    // relative() returns '' when both notes live in the same directory, and
-    // concatenating '/' onto that produced a leading-slash path like
-    // "/target.md" instead of just "target.md".
-    const relDir = relative(dirname(activeFile.path), dirname(absolutePath));
-    let relativePath = (relDir ? relDir + '/' : '') + basename(absolutePath);
-    relativePath = relativePath.replace(/\\/g, '/'); // Replace backslashes with forward slashes
-
-    // Problem: we cannot just take the fileToLinktext result, as it depends on the app settings
-    const replacementPath = app.metadataCache.fileToLinktext(target, activeFilePath);
-    const headerId = linkElement.getAttribute('data-heading-id');
-
-    // The last part of the replacement path is the real shortest file name
-    // We have to check, if it leads to the correct file
-    const lastPart = replacementPath.split('/').pop();
-    const shortestFile = app.metadataCache.getFirstLinkpathDest(lastPart || '', '');
-    let shortestPath = shortestFile?.path === target.path ? lastPart : absolutePath;
-
-    // Remove superfluous .md extension and add headerId if exists
-    const pathSuffix = headerId ? `#${headerId}` : '';
-    if (!replacementPath.endsWith('.md')) {
-        if (absolutePath.endsWith('.md')) {
-            absolutePath = absolutePath.slice(0, -3);
-        }
-        if (shortestPath && shortestPath.endsWith('.md')) {
-            shortestPath = shortestPath.slice(0, -3);
-        }
-        if (relativePath.endsWith('.md')) {
-            relativePath = relativePath.slice(0, -3);
-        }
-    }
-    // Append the heading anchor whether or not the link text carries .md. It used
-    // to be appended only inside the branch above, so a link text ending in .md
-    // lost the anchor and pointed at the top of the note.
-    absolutePath += pathSuffix;
-    shortestPath += pathSuffix;
-    relativePath += pathSuffix;
-
-    const useMarkdownLinks = settings.useDefaultLinkStyleForConversion
-        ? settings.defaultUseMarkdownLinks
-        : settings.useMarkdownLinks;
-
-    const linkFormat = settings.useDefaultLinkStyleForConversion
-        ? settings.defaultLinkFormat
-        : settings.linkFormat;
-
-    const createLink = (replacementPath: string, text: string, markdownStyle: boolean) => {
-        if (markdownStyle) {
-            return `[${text}](${replacementPath})`;
-        } else {
-            return `[[${replacementPath}|${text}]]`;
-        }
-    };
-
-    // Create the replacement
-    let replacement = '';
-
-    // If the file is the same as the shown text, and we can use short links, use
-    // them without a display name. Always carry the heading anchor: it used to be
-    // dropped here, so a heading whose text equalled the note name pointed at the
-    // top of the note instead of at the heading.
-    if (replacementPath === text && linkFormat === 'shortest') {
-        replacement = useMarkdownLinks
-            ? `[${text}](${replacementPath + pathSuffix})`
-            : `[[${replacementPath + pathSuffix}]]`;
-    }
-    // Otherwise create a specific link, using the shown text
-    else {
-        if (linkFormat === 'relative') {
-            replacement = createLink(relativePath, text, useMarkdownLinks);
-        } else if (linkFormat === 'absolute') {
-            replacement = createLink(absolutePath, text, useMarkdownLinks);
-        } else {
-            // shortest (default), and the fallback for any unrecognised value so
-            // an old or migrated setting can never leave `replacement` empty -
-            // replaceRange('', from, to) would delete the matched text.
-            replacement = createLink(shortestPath || absolutePath, text, useMarkdownLinks);
-        }
-    }
+    const headerId = headerIdOverride !== undefined
+        ? headerIdOverride
+        : linkElement.getAttribute('data-heading-id');
+    const replacement = buildRealLinkReplacement(
+        app, settings, target, activeFilePath, text, headerId, false
+    );
 
     // Replace the text
     const editor = view?.editor ?? null;

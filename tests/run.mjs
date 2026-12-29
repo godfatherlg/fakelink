@@ -559,15 +559,83 @@ console.log('keyword link selection');
 
 const { filterKeywordLinks } = await loadTs('linker/keywordLinks.ts');
 
-test('only links of the chosen keyword are selected', () => {
+test('all links of the chosen keyword are selected, including multi-target ones', () => {
     const items = [
         { from: 30, displayText: 'xqzig', multipleTargets: false },
         { from: 10, displayText: 'other', multipleTargets: false },
         { from: 0, displayText: 'xqzig', multipleTargets: true },
     ];
-    assert.deepEqual(filterKeywordLinks(items, 'xqzig', false).map((x) => x.from), [30, 0]);
-    assert.deepEqual(filterKeywordLinks(items, 'xqzig', true).map((x) => x.from), [30]);
-    assert.deepEqual(filterKeywordLinks(items, '', false), []);
+    // Multi-target links go through the target picker later instead of being
+    // dropped here.
+    assert.deepEqual(filterKeywordLinks(items, 'xqzig').map((x) => x.from), [30, 0]);
+    assert.deepEqual(filterKeywordLinks(items, ''), []);
+});
+
+console.log('');
+console.log('multi-target target choices');
+
+const { ambiguousTargetIndices, applyTargetChoices, contextPreviewAt } = await loadTs('linker/multiTarget.ts');
+
+test('the conversion preview shows the matched text with surrounding context', () => {
+    const text = 'see **xqzig** here';
+    assert.equal(contextPreviewAt(text, text.indexOf('xqzig'), text.indexOf('xqzig') + 5), 'see xqzig here');
+});
+
+const { buildRealLinkReplacement } = await loadTs('linker/convertLink.ts');
+
+test('duplicate note names produce distinct preview replacements', () => {
+    const app = {
+        metadataCache: {
+            fileToLinktext: (target) => target.path.replace(/\.md$/, ''),
+            getFirstLinkpathDest: () => null,
+        },
+    };
+    const settings = {
+        useDefaultLinkStyleForConversion: true,
+        defaultUseMarkdownLinks: false,
+        defaultLinkFormat: 'shortest',
+        useMarkdownLinks: false,
+        linkFormat: 'shortest',
+    };
+    const first = { path: 'a/same.md' };
+    const second = { path: 'b/same.md' };
+    assert.equal(
+        buildRealLinkReplacement(app, settings, first, 'src/note.md', 'same', '', false),
+        '[[a/same|same]]'
+    );
+    assert.equal(
+        buildRealLinkReplacement(app, settings, second, 'src/note.md', 'same', 'Heading', false),
+        '[[b/same#Heading|same]]'
+    );
+    assert.equal(
+        buildRealLinkReplacement(app, settings, first, 'src/note.md', 'same', '', true),
+        '[[a/same\\|same]]'
+    );
+});
+
+test('only items with several targets are ambiguous', () => {
+    const items = [
+        { targets: [{ replacement: '[[A]]' }] },
+        { targets: [{ replacement: '[[B]]' }, { replacement: '[[C]]' }] },
+        { targets: [{ replacement: '[[D]]' }, { replacement: '[[E]]' }] },
+    ];
+    assert.deepEqual(ambiguousTargetIndices(items), [1, 2]);
+});
+
+test('the chosen target replaces the default replacement and skipped items are dropped', () => {
+    const items = [
+        { from: 30, replacement: '[[A]]', targets: [{ replacement: '[[A]]' }] },
+        { from: 20, replacement: '[[B1]]', targets: [{ replacement: '[[B1]]' }, { replacement: '[[B2]]' }] },
+        { from: 10, replacement: '[[C1]]', targets: [{ replacement: '[[C1]]' }, { replacement: '[[C2]]' }] },
+        { from: 0, replacement: '[[D]]', targets: [{ replacement: '[[D]]' }] },
+    ];
+    const choices = new Map([
+        [1, 1],  // choose the second target
+        [2, -1], // skip this link
+    ]);
+    const resolved = applyTargetChoices(items, choices);
+    assert.deepEqual(resolved.map((item) => item.from), [30, 20, 0]);
+    assert.equal(resolved[1].replacement, '[[B2]]');
 });
 
 console.log('');

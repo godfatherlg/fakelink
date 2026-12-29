@@ -619,9 +619,6 @@ export class LinkerSettingTab extends PluginSettingTab {
 
             // ---------- Conversion ----------
             groupDef(t('Conversion'), [
-                toggleDef(t('Skip multi-target links in batch convert'), 'skipMultipleTargets', {
-                    desc: t('Skip links with several targets in batch conversion; when off, convert them to the first target.'),
-                }),
                 toggleDef(t('Convert links inside tables'), 'convertTableLinks', {
                     desc: t('Let the current-note preview, selection conversion and "Convert all links of this keyword" convert links in table cells. Multi-note, folder and vault batch conversion still skips tables.'),
                 }),

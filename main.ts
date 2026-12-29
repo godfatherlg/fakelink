@@ -150,7 +150,6 @@ export interface LinkerPluginSettings {
     fuzzyMinLength: number; // Minimum normalized length of a title/note name to be considered for fuzzy matching (shorter ones are skipped)
     fuzzySlidingWindow: boolean; // Fuzzy matching also tries shorter suffixes, so terms embedded in Chinese text can match
     fuzzySlidingWindowMaxOffset: number; // Max chars stripped from the front of a text run by the fuzzy sliding window (lower = faster but misses terms buried behind a long prefix)
-    skipMultipleTargets: boolean; // In batch conversion, skip virtual links pointing to multiple notes
     convertTableLinks: boolean; // Convert virtual links inside table cells in single-note preview, selection and keyword conversion
     enableSymbolExclusion: boolean; // Exclude text between custom start/end symbols from virtual linking
     excludeSymbolStart: string; // Start symbol marking text to exclude from linking
@@ -264,7 +263,6 @@ const DEFAULT_SETTINGS: LinkerPluginSettings = {
     fuzzyMinLength: 6,
     fuzzySlidingWindow: false,
     fuzzySlidingWindowMaxOffset: 10,
-    skipMultipleTargets: true,
     convertTableLinks: true,
     enableSymbolExclusion: false,
     excludeSymbolStart: '{',

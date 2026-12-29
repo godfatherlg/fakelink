@@ -833,10 +833,90 @@ body.virtual-link-bg.virtual-link-bg-unfocused-mask:not(.is-focused) .workspace:
 
 /* Batch conversion modals */
 .modal.batch-convert-note-modal,
-.modal.batch-convert-files-modal {
+.modal.batch-convert-files-modal,
+.modal.target-choice-modal {
   --fakelink-ui-accent: hsl(var(--accent-h), var(--accent-s), var(--accent-l));
   width: min(640px, 92vw);
   max-width: 92vw;
+}
+.target-choice-modal h2 {
+  margin: 0 28px 10px 0;
+  font-size: 1.35em;
+  line-height: 1.3;
+}
+.target-choice-modal > p {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.target-choice-modal .target-choice-list {
+  max-height: 360px;
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+}
+.target-choice-modal .target-choice-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+}
+.target-choice-modal .target-choice-row + .target-choice-row {
+  border-top: 1px solid var(--background-modifier-border);
+}
+.target-choice-modal .target-choice-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+.target-choice-modal .target-choice-keyword {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.target-choice-modal .target-choice-location {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.target-choice-modal .target-choice-select {
+  width: 100%;
+  max-width: 100%;
+}
+.target-choice-modal .target-choice-context,
+.target-choice-modal .target-choice-preview-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.target-choice-modal .target-choice-caption {
+  flex: 0 0 auto;
+  color: var(--text-faint);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.target-choice-modal .target-choice-context-text,
+.target-choice-modal .target-choice-preview-line code {
+  padding: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.target-choice-modal .target-choice-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .batch-convert-note-modal h2,
 .batch-convert-files-modal h2 {

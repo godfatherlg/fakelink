@@ -1,7 +1,9 @@
 import { MarkdownView, Menu, Notice } from 'obsidian';
 import { applyReplacementsToString, scanVirtualLinks } from './batchConvert';
 import { filterKeywordLinks } from '../linker/keywordLinks';
+import { contextPreviewAt } from '../linker/multiTarget';
 import { findMarkdownViewForElement } from '../linker/convertLink';
+import { resolveTargetChoicesForItems } from './targetChoice';
 import { t } from './lang/helpers';
 import type LinkerPlugin from '../main';
 
@@ -20,8 +22,16 @@ export async function convertKeywordInView(
     const collect = (text: string) =>
         filterKeywordLinks(
             scanVirtualLinks(app, settings, plugin, text, sourcePath, undefined, undefined, settings.convertTableLinks),
-            keyword,
-            settings.skipMultipleTargets
+            keyword
+        );
+    const chooseTargets = (text: string, items: ReturnType<typeof collect>) =>
+        resolveTargetChoicesForItems(
+            app,
+            items,
+            (item) => ({
+                location: t('Line {n}').replace('{n}', String(text.slice(0, item.from).split('\n').length)),
+                context: contextPreviewAt(text, item.from, item.to),
+            })
         );
 
     // Edit mode (Source / Live Preview): go through the editor so the change
@@ -29,7 +39,13 @@ export async function convertKeywordInView(
     if (view.getMode?.() === 'source' && view.editor) {
         const editor = view.editor;
         const text = editor.getValue();
-        const items = collect(text);
+        const scanned = collect(text);
+        if (scanned.length === 0) {
+            new Notice(t('No links of this keyword to convert in this document.'));
+            return;
+        }
+        const items = await chooseTargets(text, scanned);
+        if (!items) return;
         if (items.length === 0) {
             new Notice(t('No links of this keyword to convert in this document.'));
             return;
@@ -58,7 +74,13 @@ export async function convertKeywordInView(
 
     // Reading View has no editor: scan the note content and write it back.
     const text = await app.vault.read(file);
-    const items = collect(text);
+    const scanned = collect(text);
+    if (scanned.length === 0) {
+        new Notice(t('No links of this keyword to convert in this document.'));
+        return;
+    }
+    const items = await chooseTargets(text, scanned);
+    if (!items) return;
     if (items.length === 0) {
         new Notice(t('No links of this keyword to convert in this document.'));
         return;

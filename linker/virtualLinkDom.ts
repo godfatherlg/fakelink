@@ -1,9 +1,10 @@
 import { LinkerPluginSettings } from 'main';
 import { t } from '../src/lang/helpers';
 import { App, MarkdownView, Menu, TFile } from 'obsidian';
-import { convertVirtualLinkToReal } from './convertLink';
+import { buildRealLinkReplacement, convertVirtualLinkToReal } from './convertLink';
 import { addIgnoreOccurrenceMenuItem, hostMarkdownPath } from '../src/ignoreOccurrence';
 import { addConvertKeywordMenuItem } from '../src/convertKeyword';
+import { anchorContextText, chooseConversionTargets } from '../src/targetChoice';
 // The class lives in its own module now; it is imported back here because the
 // helpers below are typed against it (and re-exported so existing imports of
 // VirtualMatch from this file keep working).
@@ -953,6 +954,40 @@ export function attachTableCellContextMenu(span: HTMLElement, match: VirtualMatc
                     item.setTitle(t('Convert to real link'))
                         .setIcon('link')
                         .onClick(() => {
+                            const sortedFiles = match.sortedFiles();
+                            if (sortedFiles.length > 1) {
+                                const sourcePath = ownerPath || match.plugin.app.workspace.getActiveFile()?.path || '';
+                                const inTable = Boolean(anchor.closest('td, th'));
+                                const targets = sortedFiles.map((file) => {
+                                    const headerId = match.getFileHeaderId(file) ?? '';
+                                    return {
+                                        file,
+                                        headerId,
+                                        replacement: buildRealLinkReplacement(
+                                            match.plugin.app, match.settings, file, sourcePath,
+                                            match.originText, headerId, inTable
+                                        ),
+                                    };
+                                });
+                                const clickedHeaderId = anchor.getAttribute('data-heading-id') ?? '';
+                                const selected = Math.max(0, targets.findIndex(
+                                    (target) => target.file.path === targetFile.path && target.headerId === clickedHeaderId
+                                ));
+                                void chooseConversionTargets(match.plugin.app, [{
+                                    keyword: match.originText,
+                                    context: anchorContextText(anchor, match.originText),
+                                    targets,
+                                    selected,
+                                }]).then((choices) => {
+                                    if (!choices || choices[0] < 0) return;
+                                    const chosen = targets[choices[0]];
+                                    if (!chosen) return;
+                                    convertVirtualLinkToReal(
+                                        anchor, chosen.file, match.plugin.app, match.settings, chosen.headerId
+                                    );
+                                });
+                                return;
+                            }
                             convertVirtualLinkToReal(anchor, targetFile, match.plugin.app, match.settings);
                         });
                 });

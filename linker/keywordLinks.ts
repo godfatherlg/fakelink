@@ -1,11 +1,8 @@
 /** Select the scanned links that belong to one keyword in a document. */
-export function filterKeywordLinks<T extends { displayText: string; multipleTargets: boolean }>(
+export function filterKeywordLinks<T extends { displayText: string }>(
     items: T[],
-    keyword: string,
-    skipMultipleTargets: boolean
+    keyword: string
 ): T[] {
     if (!keyword) return [];
-    return items.filter(
-        (item) => item.displayText === keyword && !(item.multipleTargets && skipMultipleTargets)
-    );
+    return items.filter((item) => item.displayText === keyword);
 }
