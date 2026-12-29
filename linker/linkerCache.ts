@@ -268,6 +268,9 @@ export class PrefixTree {
     fetcher: LinkerMetaInfoFetcher;
 
     _currentNodes: VisitedPrefixNode[] = [];
+    /** True when `_currentNodes` contains the root, i.e. a keyword may start at
+     *  the next character without waiting for a boundary. */
+    private _rootInCurrent = true;
 
     setIndexedFilePaths: Set<string> = new Set();
     mapIndexedFilePathsToUpdateTime: Map<string, number> = new Map();
@@ -1687,10 +1690,12 @@ export class PrefixTree {
         // boundary". The old default (false) made a whole word at the start of a
         // line look like a suffix, and the matchEndOfWords rule then dropped it.
         this._currentNodes = [new VisitedPrefixNode(this.root, true, true)];
+        this._rootInCurrent = true;
     }
 
     pushChar(char: string) {
         const newNodes: VisitedPrefixNode[] = [];
+        const rootWasInCurrent = this._rootInCurrent;
         const lower = char.toLowerCase();
         // Upper/lower case only exist for cased scripts. A Chinese character,
         // digit or punctuation mark is its own lowercase, and it used to be
@@ -1730,8 +1735,24 @@ export class PrefixTree {
                 newVisited.formattingDelta = node.formattingDelta;
                 newNodes.push(newVisited);
             }
+
+            // A CJK/kana/Hangul or punctuation character can start a keyword even
+            // when the previous character was Latin with no space ("abc牙痛",
+            // "abc笔记task", "abc《阿童木》"): the root was not queued after a
+            // non-boundary Latin letter, so let the root consume this character
+            // directly. This keeps CJK keywords and mixed CJK/Latin note names
+            // matching as substrings, and lets punctuation-led names start at the
+            // punctuation boundary.
+            if ((isUnspaced || isBoundary) && !rootWasInCurrent) {
+                const child = this.root.children.get(c);
+                if (child) {
+                    const newVisited = new VisitedPrefixNode(child, char === c, true);
+                    newNodes.push(newVisited);
+                }
+            }
         }
         this._currentNodes = newNodes;
+        this._rootInCurrent = rootQueued;
     }
 
     /**

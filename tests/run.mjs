@@ -227,6 +227,27 @@ test('the first-occurrence check treats CJK neighbours as word boundaries', () =
     assert.equal(containsAcceptedOccurrence('xtask note', 'task note', settings), false);
 });
 
+test('mixed CJK/Latin note names keep CJK substring matching beside Latin text', () => {
+    assert.deepEqual(scanKeywordText('见task笔记', 'task笔记'), ['task笔记']);
+    assert.deepEqual(scanKeywordText('task笔记见', 'task笔记'), ['task笔记']);
+    assert.deepEqual(scanKeywordText('xtask笔记', 'task笔记'), []);
+    assert.deepEqual(scanKeywordText('abc笔记task', '笔记task'), ['笔记task']);
+    assert.deepEqual(scanKeywordText('见笔记task', '笔记task'), ['笔记task']);
+    assert.deepEqual(scanKeywordText('我看B站', 'B站'), ['B站']);
+    assert.deepEqual(scanKeywordText('abc牙痛', '牙痛'), ['牙痛']);
+    assert.deepEqual(scanKeywordText('见A7', 'A7'), ['A7']);
+    assert.deepEqual(scanKeywordText('A7见', 'A7'), ['A7']);
+    assert.deepEqual(scanKeywordText('xA7', 'A7'), []);
+    assert.deepEqual(scanKeywordText('A7x', 'A7'), []);
+    assert.deepEqual(scanKeywordText('abc《阿童木》', '《阿童木》'), ['《阿童木》']);
+    assert.deepEqual(scanKeywordText('abc《Test》', '《Test》'), ['《Test》']);
+    assert.deepEqual(scanKeywordText('看node.js 教程', 'node.js 教程'), ['node.js 教程']);
+    assert.deepEqual(scanKeywordText('看2.5次元的诱惑', '2.5次元的诱惑'), ['2.5次元的诱惑']);
+    assert.deepEqual(scanKeywordText('见C++ note', 'C++ note'), ['C++ note']);
+    assert.deepEqual(scanKeywordText('用C++写', 'C++'), ['C++']);
+    assert.deepEqual(scanKeywordText('C++x', 'C++'), []);
+});
+
 console.log('convertLink.relative');
 
 // Shared by both conversion paths (convertLink and batchConvert), so the
