@@ -67,8 +67,11 @@ export function buildExcludedIntervals(text: string): IntervalTree {
         // Inline code span: a backtick run closed by a run of the SAME length
         // (CommonMark pairing). The old single-backtick search closed a ``-span
         // at the first backtick of the opening run's twin, leaking the rest of
-        // the span into the conversion scan.
-        if (ch === '`') {
+        // the span into the conversion scan. A backslash-escaped backtick is
+        // literal text, not a delimiter: treating it as an opener made it
+        // consume the next real span's opening backtick, so the code content
+        // leaked out and could be linked or converted.
+        if (ch === '`' && !isEscapedAt(text, i)) {
             let j = i;
             while (j < n && text[j] === '`') j++;
             const openLen = j - i;
@@ -126,6 +129,14 @@ export function buildExcludedIntervals(text: string): IntervalTree {
     for (const [from, to] of findUrlRanges(text)) add(from, to);
 
     return tree;
+}
+
+/** True when the character at `index` is preceded by an odd number of
+ *  backslashes, i.e. it is backslash-escaped. */
+function isEscapedAt(text: string, index: number): boolean {
+    let backslashes = 0;
+    for (let i = index - 1; i >= 0 && text[i] === '\\'; i--) backslashes++;
+    return (backslashes & 1) === 1;
 }
 
 /** CJK ideographs, kana and Hangul: prose characters that may follow a URL

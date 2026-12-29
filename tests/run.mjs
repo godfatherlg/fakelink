@@ -433,6 +433,24 @@ test('content of fenced code blocks is excluded', () => {
 });
 
 console.log('');
+console.log('inline code exclusion');
+
+test('an escaped backtick does not consume a later code span', () => {
+    const text = 'literal \\` then `target` stays code';
+    assert.equal(isExcluded(text, 'target'), true);
+});
+
+test('escaped backticks are literal text, not a code span', () => {
+    const text = 'write \\`target\\` as literal text';
+    assert.equal(isExcluded(text, 'target'), false);
+});
+
+test('an even backslash count leaves the backtick as a delimiter', () => {
+    const text = 'a \\\\`target` b';
+    assert.equal(isExcluded(text, 'target'), true);
+});
+
+console.log('');
 console.log('bare URLs are never linked or converted');
 
 function urlRangeTexts(text) {
