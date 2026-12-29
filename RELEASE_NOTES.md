@@ -1,37 +1,43 @@
-# 1.24.42
+# 1.24.43
 
 ## 中文
 
-整合社区贡献者 **Kflho** 的另外 2 个 PR（#35、#36），并沿用三库统一的测试与发布流程。
+整合社区贡献者 **Kflho** 的 5 个 PR（#37、#38、#39、#41、#43）。
 
-**新功能**
-- 右键新增「转换本文档中所有该关键词链接」：一次把当前笔记里同一关键词的虚拟链接转换为真实链接，仍遵守「批量转换时跳过多目标链接」（#36）。
-- 设置 → Conversion 新增「转换表格内的链接」（默认开启）：当前笔记预览、选区转换与上述关键词转换可处理表格单元格，并转义竖线（如 `[[目标\|显示文本]]`）避免拆列；多篇笔记 / 文件夹 / 整库批量转换仍固定跳过表格（#36）。
+**新功能 / 体验**
+- 关键词匹配到多篇同名笔记时，所有转换入口统一弹出「选择链接目标」窗口：显示候选笔记与所在文件夹、行上下文、转换前/后实时预览，可选目标或跳过，取消不改任何笔记；旧的 `skipMultipleTargets` 设置已被取代（#39）。
+- 空格分词语言的英文关键词紧邻中日韩文字（如 `见task note`、`task note见`）现在无需空格也能链接；以中文或标点开头的混合名紧跟拉丁文本也能扫到（#43）。按保守方案，英文/数字开头的混合名紧跟英文（`abcB站`、`xtask笔记`）以及 `C++x` 仍保持原有词边界行为。
 
-**界面改善**
-- 设置项名称与说明压短到 1–2 行，统一中英文术语（heading / 模糊匹配 / 引用 / IME）；设置页分组、批量转换弹窗的复选框列表与按钮层级重新排版，不改匹配或转换行为（#35）。
+**修复**
+- 行内公式 `$...$` 不再跨段配对，孤立 `$` 不会再把后面几十行吞进排除区间；按 Obsidian 规则处理空格与转义（#37）。
+- 转义的反引号 `` \` `` 不再被当作行内代码起点，避免后续代码区间错位、代码内容漏出（#38）。
+
+**仓库清理**
+- 删除从 `obsidian-releases` fork 继承的 21 个无关文件与模板工作流；`release.ps1` 增加断言，防止这些文件再次被带入（#41）。
 
 **验证**
-- `npm run build` 通过，`npx eslint .` 0 错误 0 警告，`npm test` **68 passed**（新增 4 条表格转换测试）。
-- test 库实测：表格开关开/关两种行为、多目标链接默认跳过、设置页文案与新增开关均正常。
-- 同步了三库统一的测试/发布脚本与 `SKILL.md`（副屏测试实例、社区复查、收尾新动态检查）。
+- `npm run build` 通过，`npx eslint .` 0 错误 0 警告，`npm test` **81 passed**（新增 13 条测试）。
+- test 库实测：重名笔记目标选择弹窗与写入、中英文紧贴链接、开关与已有功能回归均正常；社区复查 0 警告。
 
-感谢 Kflho 的持续贡献。
+感谢 Kflho 持续、细致的贡献。
 
 ## English
 
-Integrates two more community PRs from **Kflho** (#35, #36), with the shared three-vault test and release workflow in place.
+Integrates five more community PRs from **Kflho** (#37, #38, #39, #41, #43).
 
-**New features**
-- New context-menu item "Convert all links of this keyword in this document": converts every virtual link of the same keyword in the current note, still respecting "skip multi-target links in batch convert" (#36).
-- New setting "Convert links inside tables" (on by default): single-note preview, selection conversion and keyword conversion can now handle table cells and escape the pipe character (`[[target\|display]]`) so tables stay intact. Multi-note, folder and vault batch conversion still skips tables (#36).
+**New features / UX**
+- When a keyword matches several notes with the same name, every conversion path now opens a target picker: candidate notes with folders, line context and a live before/after preview, plus a skip option; cancelling changes nothing. This replaces the old `skipMultipleTargets` setting (#39).
+- Spaced-script English keywords adjacent to CJK text (such as `见task note` or `task note见`) now link without a space, and CJK/punctuation-leading mixed names are scanned even right after Latin text (#43). Under the conservative option, Latin/digit-leading mixed names right after Latin text (`abcB站`, `xtask笔记`) and `C++x` keep their existing word-boundary behaviour.
 
-**UI polish**
-- Shorter setting names and descriptions (1–2 lines), consistent Chinese/English terminology (heading / fuzzy matching / reference / IME), and a cleaner settings page plus batch conversion dialogs with checkbox lists and better button hierarchy — no change to matching or conversion behaviour (#35).
+**Fixes**
+- Inline math `$...$` no longer pairs across paragraphs: a lone `$` can no longer swallow dozens of later lines into the excluded intervals; Obsidian's whitespace and escape rules are respected (#37).
+- A backslash-escaped backtick (`` \` ``) is no longer treated as an inline-code opener, preventing shifted code spans from leaking content (#38).
+
+**Repository cleanup**
+- Removed 21 unrelated files and template workflows inherited from the `obsidian-releases` fork; `release.ps1` now aborts if any of them reappear (#41).
 
 **Verified**
-- `npm run build` passes, `npx eslint .` is clean (0 errors, 0 warnings), `npm test`: **68 passed** (4 new table-conversion tests).
-- Tested in the test vault: table conversion on/off, multi-target links skipped by default, settings copy and the new toggle.
-- Synced the shared test/release scripts and `SKILL.md` used across all three plugin workspaces.
+- `npm run build` passes, `npx eslint .` is clean (0 errors, 0 warnings), `npm test`: **81 passed** (13 new tests).
+- Tested in the test vault: duplicate-name target picker and conversion, adjacent CJK/Latin linking, and existing behaviours; community review is clean (0 warnings).
 
-Thanks to Kflho for the continued contributions.
+Thanks again to Kflho for the thorough and careful contributions.
