@@ -12,15 +12,17 @@ import { t } from './lang/helpers';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.24.39';
+export const WHATS_NEW_VERSION = '1.24.40';
 
 /**
  * Each entry is the English original - t() turns it into Chinese when the UI
  * language is Chinese, so there is nothing to keep in sync by hand.
  */
 const WHATS_NEW: string[] = [
-    'Fixed a regression from 1.24.38: when a longer keyword started at the same position as a shorter one (for example an alias "家电零部件" and a shorter alias "家电"), Live Preview linked only the shorter one. The duplicate check compared start positions instead of the match itself, so the longer match was dropped before the longest-match rule could see it.',
-    'Reading view and the editor now agree again: the whole alias wins.',
+    'Keywords inside bare URLs (www.example.com, https://...) are no longer linked or converted, and fenced code blocks are properly excluded from batch conversion and "Only link once".',
+    'New right-click item "Exclude this keyword here only": hides just that one occurrence in both views and in batch conversion, without affecting other occurrences of the same keyword.',
+    'Excluding a keyword or a file now refreshes virtual links inside Live Preview tables and callouts immediately, without editing or reopening the note.',
+    'Batch conversion now has checkboxes to choose notes, and new commands convert all virtual links in a folder or in the entire vault. Tables remain skipped as before.',
 ];
 
 export class WhatsNewModal extends Modal {

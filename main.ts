@@ -5,13 +5,14 @@ import { t } from './src/lang/helpers';
 import { GlossaryLinker } from './linker/readModeLinker';
 import { liveLinkerPlugin } from './linker/liveLinker';
 import { ExternalUpdateManager, LinkerCache } from 'linker/linkerCache';
-import { BatchConvertModal, BatchConvertFilesModal } from './src/batchConvert';
+import { BatchConvertModal, BatchConvertFilesModal, FolderSuggestModal, openFolderBatchConvert, openVaultBatchConvert } from './src/batchConvert';
 import { buildIndentBackground, createMathBusyWatcher, headingRowElement, patchDispatchClamp } from './linker/virtualLinkDom';
 import { LinkerSettingTab } from './src/settingsTab';
 import { WhatsNewModal, WHATS_NEW_VERSION } from './src/whatsNew';
 import { copyLineUri, jumpToLine, openFileOnly } from './src/lineJump';
 import { addContextMenuItem, registerContextMenuEventCapture } from './src/contextMenu';
 import { registerEmbedReservation } from './src/embedReserve';
+import type { IgnoredOccurrence } from './linker/ignoredOccurrences';
 
 // Only one centring loop may run per editor. The caller (keepAligned) requests
 // again each time a miss exceeds the tolerance; if every request started a new
@@ -96,6 +97,7 @@ export interface LinkerPluginSettings {
     maxReferencesToHideLink: number; // Hide link when total references exceed this
     alwaysShowMultipleReferences: boolean;
     excludedKeywords: string[]; // Keywords to exclude from virtual linking
+    ignoredOccurrences: IgnoredOccurrence[]; // Individual occurrences hidden from the context menu
     headerAutoAppendSuffix: boolean; // Auto-append suffix to new headers
     headerAutoAppendSymbol: string; // Symbol to append to headers
     headingSymbolWhitelist: string[]; // Symbols stripped from heading keywords
@@ -218,6 +220,7 @@ const DEFAULT_SETTINGS: LinkerPluginSettings = {
     maxReferencesToHideLink: 10,
     alwaysShowMultipleReferences: false,
     excludedKeywords: [],
+    ignoredOccurrences: [],
     headerAutoAppendSuffix: false,
     headerAutoAppendSymbol: '☱',
     headingSymbolWhitelist: [],
@@ -1086,6 +1089,11 @@ export default class LinkerPlugin extends Plugin {
     private registerIndexWatchers(): void {
         // Set callback to update the cache when the settings are changed
         this.updateManager.registerCallback((rebuildIndex) => {
+            // Live Preview tables and callouts keep their rendered cells in the
+            // DOM; the live-linker refresh does not touch them, so re-render
+            // their links here whenever settings or the index change (e.g. an
+            // excluded keyword or file must disappear without an edit).
+            GlossaryLinker.refreshRenderedBlocks();
             if (!rebuildIndex) {
                 // An appearance-only change: the open views re-render through
                 // their own callbacks, but re-indexing the whole vault for a
@@ -1319,6 +1327,28 @@ export default class LinkerPlugin extends Plugin {
             callback: () => {
                 const modal = new BatchConvertFilesModal(this.app, this.settings, this);
                 modal.open();
+            }
+        });
+
+        // Convert virtual links in every note under one folder.
+        this.addCommand({
+            id: 'convert-folder-virtual-links',
+            name: t('Convert all virtual links in a folder to real links'),
+            callback: () => {
+                const picker = new FolderSuggestModal(this.app);
+                picker.onChoose((folder) => {
+                    openFolderBatchConvert(this.app, this.settings, this, folder);
+                });
+                picker.open();
+            }
+        });
+
+        // Convert virtual links in every note of the vault.
+        this.addCommand({
+            id: 'convert-vault-virtual-links',
+            name: t('Convert all virtual links in the entire vault to real links'),
+            callback: () => {
+                openVaultBatchConvert(this.app, this.settings, this);
             }
         });
     }

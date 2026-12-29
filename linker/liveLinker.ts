@@ -10,6 +10,8 @@ import { VirtualMatch, isInTableCellEditor, attachTableCellContextMenu, isLinkin
 import { parseInternalLinkSyntax } from './virtualLinkMatch';
 import { effectiveScopes, isVisibleInScope, realLinkTargets, resolveScopeConfig } from './scope';
 import { buildFirstOccurrenceContext, isFirstOccurrence } from './firstOccurrence';
+import { findUrlRanges } from './excludedIntervals';
+import { occurrenceContext, isIgnoredOccurrence } from './ignoredOccurrences';
 import type { FirstOccurrenceContext } from './firstOccurrence';
 
 // Import LinkerPlugin type - using require to avoid circular dependency
@@ -758,10 +760,16 @@ class AutoLinkerPlugin implements PluginValue {
     findInternalLinkSyntaxMatches(text: string, rangeFrom: number, currentFile: TFile, startId: number = 0): VirtualMatch[] {
         const matches: VirtualMatch[] = [];
         let id = startId;
+        const urlRanges = findUrlRanges(text);
         // Token parsing is shared with readModeLinker via
         // parseInternalLinkSyntax; only the offset base differs (live-mode
         // offsets are absolute within the document).
         for (const tok of parseInternalLinkSyntax(this.app, text, currentFile)) {
+            // "page#section" inside https://example.com/page#section is part of
+            // the URL, not a bare internal link.
+            const tokFrom = tok.index + tok.prefixCut;
+            const tokTo = tok.index + tok.length;
+            if (urlRanges.some(([urlFrom, urlTo]) => tokFrom < urlTo && tokTo > urlFrom)) continue;
             matches.push(
                 new VirtualMatch(
                     id++,
@@ -1467,6 +1475,13 @@ class AutoLinkerPlugin implements PluginValue {
                 }
             }
 
+            // Exclude bare URLs (www.example.com, https://...) from virtual
+            // linking: the syntax tree does not mark every bare address as a
+            // URL, and a keyword inside one used to become www.[[git]]hub.com.
+            for (const [urlFrom, urlTo] of findUrlRanges(text)) {
+                if (urlTo > urlFrom) excludedIntervalTree.insert([from + urlFrom, from + urlTo - 1]);
+            }
+
             // Exclude successfully-parsed internal-link syntax ranges from
             // prefix-tree matching, so "note#heading" fully replaces a partial
             // "note" match instead of competing with it in filterOverlapping.
@@ -1491,6 +1506,16 @@ class AutoLinkerPlugin implements PluginValue {
             // render pass. Per-render counting made "once" mean "once per
             // screenful": two occurrences a few screens apart were both linked,
             // and scrolling made links appear and disappear.
+            // "Ignore this occurrence": drop matches the user turned off from
+            // the context menu before only-link-once claims their target.
+            if (mappedFile && (this.settings.ignoredOccurrences?.length ?? 0) > 0
+                && this.settings.ignoredOccurrences.some((record) => record.path === mappedFile.path)) {
+                const docText = view.state.doc.toString();
+                matches = matches.filter((addition) => {
+                    const context = occurrenceContext(docText, addition.from, addition.to);
+                    return !isIgnoredOccurrence(this.settings.ignoredOccurrences, mappedFile.path, addition.originText, context);
+                });
+            }
             if (this.settings.onlyLinkOnce) {
                 const doc = view.state.doc;
                 if (!this.firstOccurrenceCache || this.firstOccurrenceCache.doc !== doc) {

@@ -32,6 +32,16 @@ param(
 $ErrorActionPreference = 'Continue'
 Set-Location -LiteralPath $PSScriptRoot
 
+# Mark the START of this release so scripts/check-news.mjs reports only
+# activity (messages, issues, PRs, merges) that happened during this run.
+$checkStateDir = 'C:\Users\Administrator\AppData\Local\faketime-community-check-profile'
+New-Item -ItemType Directory -Force -Path $checkStateDir | Out-Null
+[System.IO.File]::WriteAllText(
+    (Join-Path $checkStateDir 'release-start.json'),
+    ('{"startedAt":"' + (Get-Date).ToUniversalTime().ToString('o') + '"}'),
+    (New-Object System.Text.UTF8Encoding($false))
+)
+
 function Step($msg) { Write-Host "`n=== $msg ===" -ForegroundColor Cyan }
 function Fail($msg) { Write-Host "ABORT: $msg" -ForegroundColor Red; exit 1 }
 function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { Fail "$what failed (exit code $LASTEXITCODE)" } }

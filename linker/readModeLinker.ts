@@ -13,6 +13,9 @@ import {
     lineStartOffset,
 } from './firstOccurrence';
 import type { FirstOccurrenceContext } from './firstOccurrence';
+import { findUrlRanges } from './excludedIntervals';
+import { refreshLivePreviewBlocks } from './renderedBlocks';
+import { occurrenceContext, isIgnoredOccurrence } from './ignoredOccurrences';
 
 // Import LinkerPlugin type - using require to avoid circular dependency
 type LinkerPluginType = import('../main').default;
@@ -65,6 +68,21 @@ export class GlossaryLinker extends MarkdownRenderChild {
         linkedFiles: Set<TFile>;
         explicitlyLinkedFiles: Set<TFile>;
     }>();
+
+    // Rendered blocks that are still mounted. Live Preview tables and callouts
+    // keep their rendered DOM across settings changes, so these need an
+    // explicit re-render (see refreshRenderedBlocks).
+    private static liveInstances = new Set<GlossaryLinker>();
+
+    /** Re-render rendered-markdown blocks inside Live Preview editors. */
+    static refreshRenderedBlocks(): void {
+        for (const linker of Array.from(GlossaryLinker.liveInstances)) {
+            if (!linker.containerEl?.isConnected) {
+                GlossaryLinker.liveInstances.delete(linker);
+            }
+        }
+        refreshLivePreviewBlocks(GlossaryLinker.liveInstances);
+    }
 
     /** Returns the shared sets for this note, resetting them when stale. */
     private sharedFor(sourcePath: string) {
@@ -163,7 +181,18 @@ export class GlossaryLinker extends MarkdownRenderChild {
 
         this.linkerCache = LinkerCache.getInstance(app, settings);
 
+        GlossaryLinker.liveInstances.add(this);
+        this.register(() => {
+            GlossaryLinker.liveInstances.delete(this);
+        });
         this.load();
+    }
+
+    /** Rebuild this block's links from its current text and settings. */
+    refresh(): void {
+        this.clearExistingLinks();
+        this.contextPrefixCache.clear();
+        this.onload();
     }
 
 
@@ -175,10 +204,16 @@ export class GlossaryLinker extends MarkdownRenderChild {
     findInternalLinkSyntaxMatches(text: string, currentFile: TFile, startId: number): VirtualMatch[] {
         const matches: VirtualMatch[] = [];
         let id = startId;
+        const urlRanges = findUrlRanges(text);
         // Token parsing is shared with liveLinker via parseInternalLinkSyntax;
         // only the offset base differs (read-mode offsets are relative to the
         // current text node).
         for (const tok of parseInternalLinkSyntax(this.app, text, currentFile)) {
+            // A fragment of a URL path ("https://example.com/page#section") is
+            // not a bare internal link.
+            const tokFrom = tok.index + tok.prefixCut;
+            const tokTo = tok.index + tok.length;
+            if (urlRanges.some(([urlFrom, urlTo]) => tokFrom < urlTo && tokTo > urlFrom)) continue;
             matches.push(
                 new VirtualMatch(
                     id++,
@@ -787,6 +822,34 @@ export class GlossaryLinker extends MarkdownRenderChild {
                                 if (!excludedIntervalTree) excludedIntervalTree = new IntervalTree();
                                 // Closed interval vs. exclusive end (same fix as liveLinker).
                                 if (im.to > im.from) excludedIntervalTree.insert([im.from, im.to - 1]);
+                            }
+
+                            // Exclude bare URLs in the text node (same rule as
+                            // batch conversion and live preview): a keyword inside
+                            // www.github.com must not turn into www.[[git]]hub.com.
+                            for (const [urlFrom, urlTo] of findUrlRanges(text)) {
+                                if (!excludedIntervalTree) excludedIntervalTree = new IntervalTree();
+                                if (urlTo > urlFrom) excludedIntervalTree.insert([urlFrom, urlTo - 1]);
+                            }
+
+                            // "Ignore this occurrence": drop matches the user
+                            // turned off from the context menu. The block's
+                            // rendered text is the same context Reading View
+                            // records on the click.
+                            const ignoredHere = (this.settings.ignoredOccurrences ?? [])
+                                .filter((record) => record.path === this.ctx.sourcePath);
+                            if (ignoredHere.length > 0) {
+                                const block = childNode.parentElement?.closest('p, li, td, th, h1, h2, h3, h4, h5, h6')
+                                    ?? childNode.parentElement ?? this.containerEl;
+                                const blockText = block.textContent ?? '';
+                                const range = activeDocument.createRange();
+                                range.setStart(block, 0);
+                                range.setEndBefore(childNode);
+                                const nodeStart = range.toString().length;
+                                matches = matches.filter((match) => {
+                                    const context = occurrenceContext(blockText, nodeStart + match.from, nodeStart + match.to);
+                                    return !isIgnoredOccurrence(ignoredHere, this.ctx.sourcePath, match.originText, context);
+                                });
                             }
 
                             // Delete additions that links to already linked files

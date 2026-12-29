@@ -27,6 +27,7 @@ const {
     isFirstOccurrence,
     lineStartOffset,
 } = await loadTs('linker/firstOccurrence.ts');
+const { refreshLivePreviewBlocks } = await loadTs('linker/renderedBlocks.ts');
 
 console.log('stemmer');
 
@@ -403,6 +404,166 @@ test('the fast boundary check agrees with the Unicode regex', () => {
     for (const char of sample) {
         assert.equal(PrefixTree.checkWordBoundary(char), reference.test(char), `mismatch for ${char}`);
     }
+});
+
+console.log('');
+console.log('fenced code blocks');
+
+const { buildExcludedIntervals, findUrlRanges } = await loadTs('linker/excludedIntervals.ts');
+const isExcluded = (text, word, from = 0) => {
+    const index = text.indexOf(word, from);
+    assert.ok(index >= 0, `missing ${word}`);
+    return buildExcludedIntervals(text).search([index, index + word.length - 1]).length > 0;
+};
+
+test('content of fenced code blocks is excluded', () => {
+    const closed = 'before git\n```js\nconst git = 1;\n```\nafter git';
+    assert.equal(isExcluded(closed, 'git'), false);
+    assert.equal(isExcluded(closed, 'git', closed.indexOf('const')), true);
+    assert.equal(isExcluded(closed, 'git', closed.indexOf('after')), false);
+    const tilde = '~~~\nsee git\n~~~\nsee git';
+    assert.equal(isExcluded(tilde, 'git'), true);
+    assert.equal(isExcluded(tilde, 'git', tilde.lastIndexOf('git')), false);
+    const indented = '  ```\n  git inside\n  ```\n  git outside';
+    assert.equal(isExcluded(indented, 'git'), true);
+    assert.equal(isExcluded(indented, 'git', indented.lastIndexOf('git')), false);
+    const unclosed = 'intro\n```\ngit inside';
+    assert.equal(isExcluded(unclosed, 'git'), true);
+});
+
+console.log('');
+console.log('bare URLs are never linked or converted');
+
+function urlRangeTexts(text) {
+    return findUrlRanges(text).map(([from, to]) => text.slice(from, to));
+}
+
+test('a keyword inside a bare www URL is excluded', () => {
+    const text = 'see www.github.com for details';
+    assert.deepEqual(urlRangeTexts(text), ['www.github.com']);
+    assert.equal(isExcluded(text, 'git'), true);
+});
+
+test('a keyword inside a scheme URL path is excluded', () => {
+    const text = 'open https://example.com/wiki/配置 now';
+    assert.deepEqual(urlRangeTexts(text), ['https://example.com/wiki/配置']);
+    assert.equal(isExcluded(text, '配置'), true);
+    assert.equal(isExcluded(text, 'example'), true);
+});
+
+test('text after a URL is not part of the URL', () => {
+    const text = '见www.github.com的说明和 git';
+    assert.deepEqual(urlRangeTexts(text), ['www.github.com']);
+    assert.equal(isExcluded(text, '说明'), false);
+    assert.equal(isExcluded(text, 'git', text.indexOf('和')), false);
+});
+
+test('trailing sentence punctuation and brackets stay outside the URL', () => {
+    assert.deepEqual(urlRangeTexts('read (www.example.com). Then git.'), ['www.example.com']);
+    assert.deepEqual(urlRangeTexts('see https://example.com/a, then git'), ['https://example.com/a']);
+    assert.deepEqual(urlRangeTexts('https://en.wikipedia.org/wiki/Foo_(bar) text'), ['https://en.wikipedia.org/wiki/Foo_(bar)']);
+});
+
+test('CJK punctuation ends a URL path', () => {
+    const text = '见https://example.com/wiki/配置，后面的 git 不排除';
+    assert.deepEqual(urlRangeTexts(text), ['https://example.com/wiki/配置']);
+    assert.equal(isExcluded(text, '后面'), false);
+});
+
+test('ordinary text and mail-like fragments are not URLs', () => {
+    assert.deepEqual(findUrlRanges('no links here: git.hub and example.com'), []);
+});
+
+test('markdown link destinations remain excluded', () => {
+    const text = '[git](https://github.com/x) and git';
+    assert.equal(isExcluded(text, 'git'), true);
+    assert.equal(isExcluded(text.slice(text.indexOf(' and ')), 'git'), false);
+});
+
+console.log('');
+console.log('rendered live preview blocks refresh');
+
+function makeRenderedBlock(connected, insideEditor) {
+    return {
+        containerEl: {
+            isConnected: connected,
+            closest: (selector) => (selector === '.cm-editor' && insideEditor ? {} : null),
+        },
+        refreshed: 0,
+        refresh() {
+            this.refreshed++;
+        },
+    };
+}
+
+test('a rendered block inside a live editor is refreshed', () => {
+    const block = makeRenderedBlock(true, true);
+    refreshLivePreviewBlocks([block]);
+    assert.equal(block.refreshed, 1);
+});
+
+test('a reading-view block is left for the preview rerender', () => {
+    const block = makeRenderedBlock(true, false);
+    refreshLivePreviewBlocks([block]);
+    assert.equal(block.refreshed, 0);
+});
+
+test('a detached block is skipped', () => {
+    const block = makeRenderedBlock(false, true);
+    refreshLivePreviewBlocks([block]);
+    assert.equal(block.refreshed, 0);
+});
+
+test('only live editor blocks are refreshed from a mixed set', () => {
+    const live = makeRenderedBlock(true, true);
+    const reading = makeRenderedBlock(true, false);
+    const detached = makeRenderedBlock(false, true);
+    const liveTwo = makeRenderedBlock(true, true);
+    refreshLivePreviewBlocks([live, reading, detached, liveTwo]);
+    assert.deepEqual([live.refreshed, reading.refreshed, detached.refreshed, liveTwo.refreshed], [1, 0, 0, 1]);
+});
+
+console.log('');
+console.log('ignored occurrences');
+
+const { occurrenceContext, isIgnoredOccurrence } = await loadTs('linker/ignoredOccurrences.ts');
+
+test('source text and rendered text yield the same context', () => {
+    const source = 'see **xqzig** and xqzig now';
+    const rendered = 'see xqzig and xqzig now';
+    assert.deepEqual(occurrenceContext(source, 6, 11), occurrenceContext(rendered, 4, 9));
+    assert.deepEqual(
+        occurrenceContext(source, source.lastIndexOf('xqzig'), source.lastIndexOf('xqzig') + 5),
+        occurrenceContext(rendered, rendered.lastIndexOf('xqzig'), rendered.lastIndexOf('xqzig') + 5),
+    );
+});
+
+test('an ignored occurrence matches only its own context', () => {
+    const source = 'xqzig one, xqzig two';
+    const first = occurrenceContext(source, 0, 5);
+    const second = occurrenceContext(source, 11, 16);
+    const records = [{ path: 'note.md', text: 'xqzig', ...first }];
+    assert.equal(isIgnoredOccurrence(records, 'note.md', 'xqzig', first), true);
+    assert.equal(isIgnoredOccurrence(records, 'note.md', 'xqzig', second), false);
+});
+
+test('ignore records only apply to their own note', () => {
+    const ctx = occurrenceContext('xqzig here', 0, 5);
+    const records = [{ path: 'a.md', text: 'xqzig', ...ctx }];
+    assert.equal(isIgnoredOccurrence(records, 'b.md', 'xqzig', ctx), false);
+});
+
+console.log('');
+console.log('batch conversion folder scope');
+
+const { pathsInFolder } = await loadTs('linker/batchSelection.ts');
+
+test('a folder scope includes its own notes and nested notes only', () => {
+    const paths = ['Root.md', 'Work/a.md', 'Work/sub/b.md', 'Workplace/c.md', 'Life/d.md'];
+    assert.deepEqual(pathsInFolder(paths, 'Work'), ['Work/a.md', 'Work/sub/b.md']);
+    assert.deepEqual(pathsInFolder(paths, 'Work/'), ['Work/a.md', 'Work/sub/b.md']);
+    assert.deepEqual(pathsInFolder(paths, 'Work\\sub'), ['Work/sub/b.md']);
+    assert.deepEqual(pathsInFolder(paths, ''), paths);
 });
 
 console.log('');

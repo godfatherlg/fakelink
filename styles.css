@@ -802,3 +802,50 @@ body.virtual-link-bg.virtual-link-bg-unfocused-mask:not(.is-focused) .workspace:
   pointer-events: none;
   transition: background 0.5s ease;
 }
+
+/* Batch conversion across multiple notes: checkbox list. */
+.batch-convert-files-modal .batch-selected-files {
+  margin-top: 12px;
+}
+.batch-convert-files-modal .batch-selected-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.batch-convert-files-modal .batch-selected-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.batch-convert-files-modal .batch-selected-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.batch-convert-files-modal .batch-selected-row:hover {
+  background: var(--background-modifier-hover);
+}
+.batch-convert-files-modal .batch-selected-row input[type="checkbox"] {
+  margin: 0;
+  flex: 0 0 auto;
+}
+.batch-convert-files-modal .batch-selected-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.batch-convert-files-modal .batch-empty {
+  color: var(--text-muted);
+  font-size: 13px;
+}
