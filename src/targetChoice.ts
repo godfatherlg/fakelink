@@ -132,6 +132,9 @@ export class TargetChoiceModal extends Modal {
             const afterCode = afterLine.createEl('code', { cls: 'target-choice-after', text: '' });
             const updatePreview = () => {
                 const checked = radios.find((radio) => radio.checked);
+                for (const radio of radios) {
+                    radio.closest('.target-choice-option')?.toggleClass('is-selected', radio.checked);
+                }
                 const index = checked ? parseInt(checked.value, 10) : 0;
                 const chosen = index >= 0 ? entry.targets[index] : undefined;
                 afterCode.textContent = chosen ? chosen.replacement : t('No change');

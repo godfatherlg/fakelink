@@ -946,7 +946,7 @@ body.virtual-link-bg.virtual-link-bg-unfocused-mask:not(.is-focused) .workspace:
 .target-choice-modal .target-choice-option:hover {
   background: var(--background-modifier-hover);
 }
-.target-choice-modal .target-choice-option:has(.target-choice-radio:checked) {
+.target-choice-modal .target-choice-option.is-selected {
   border-color: var(--background-modifier-border);
   background: var(--background-modifier-hover);
 }
