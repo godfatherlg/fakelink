@@ -5,22 +5,39 @@ export interface MultiTargetLinkItem {
     targets: { replacement: string }[];
 }
 
-/** "before + matched text + after" context snippet for a conversion preview.
- *  Reuses the ignore feature's Markdown normalization while keeping the single
- *  spaces that separate the matched text from its neighbours. */
-export function contextPreviewAt(text: string, from: number, to: number): string {
-    const window = 48;
-    const rawBefore = text.slice(Math.max(0, from - window), from);
-    const rawAfter = text.slice(to, to + window);
-    const before = normalizeOccurrenceContext(rawBefore)
-        .replace(/^\s+/, '')
-        .replace(/\s+$/, ' ');
-    const after = normalizeOccurrenceContext(rawAfter)
-        .replace(/^\s+/, ' ')
-        .replace(/\s+$/, '');
-    const lead = from > window ? '…' : '';
-    const tail = to + window < text.length ? '…' : '';
-    return `${lead}${before}${text.slice(from, to)}${after}${tail}`;
+export const CONTEXT_MAX_LENGTH = 72;
+
+/** Normalize and clip a context snippet to one short line around `keyword`. */
+export function clipContextText(
+    raw: string,
+    keyword: string,
+    maxLength = CONTEXT_MAX_LENGTH
+): string {
+    const text = normalizeOccurrenceContext(raw).replace(/\s+/g, ' ').trim();
+    if (text.length <= maxLength) return text;
+    const needle = normalizeOccurrenceContext(keyword).trim();
+    const index = needle ? text.indexOf(needle) : -1;
+    if (index < 0) return `${text.slice(0, maxLength)}…`;
+    const remaining = maxLength - needle.length;
+    const beforeBudget = Math.max(0, Math.floor(remaining / 2));
+    const start = Math.max(0, index - beforeBudget);
+    const tailBudget = Math.max(0, remaining - (index - start));
+    const end = Math.min(text.length, index + needle.length + tailBudget);
+    return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
+}
+
+/** Context snippet stayed on the matched line: markdown formatting normalized,
+ *  spaces collapsed, clipped around the matched text. */
+export function contextPreviewAt(
+    text: string,
+    from: number,
+    to: number,
+    maxLength = CONTEXT_MAX_LENGTH
+): string {
+    const lineStart = from > 0 ? text.lastIndexOf('\n', from - 1) + 1 : 0;
+    let lineEnd = text.indexOf('\n', to);
+    if (lineEnd === -1) lineEnd = text.length;
+    return clipContextText(text.slice(lineStart, lineEnd), text.slice(from, to), maxLength);
 }
 
 /** Indices of items that point to more than one target. */

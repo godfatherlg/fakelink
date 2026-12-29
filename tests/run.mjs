@@ -581,6 +581,17 @@ test('the conversion preview shows the matched text with surrounding context', (
     assert.equal(contextPreviewAt(text, text.indexOf('xqzig'), text.indexOf('xqzig') + 5), 'see xqzig here');
 });
 
+test('context stays on the matched table line and clips around the keyword', () => {
+    const table = '| 其他 | 1 |\n| 重名笔记 | 0.5 |\n| 下一行 | 2 |';
+    const from = table.indexOf('重名笔记');
+    assert.equal(contextPreviewAt(table, from, from + 4), '| 重名笔记 | 0.5 |');
+    const longLine = `${'甲'.repeat(60)}重名笔记${'乙'.repeat(60)}`;
+    const ctx = contextPreviewAt(longLine, longLine.indexOf('重名笔记'), longLine.indexOf('重名笔记') + 4);
+    assert.ok(ctx.includes('重名笔记'));
+    assert.ok(ctx.startsWith('…'));
+    assert.ok(ctx.endsWith('…'));
+});
+
 const { buildRealLinkReplacement } = await loadTs('linker/convertLink.ts');
 
 test('duplicate note names produce distinct preview replacements', () => {
