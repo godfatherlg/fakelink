@@ -1,17 +1,22 @@
 /**
- * Per-occurrence ignore list ("Ignore this occurrence" in the right-click menu).
+ * Ignore list for occurrences hidden from the right-click menu.
  *
- * A record keeps the note path, the displayed keyword text, and the normalized
- * text just before and after the occurrence. Live Preview reads the context
- * from the CodeMirror document and Reading View from the rendered block; the
- * normalization strips Markdown formatting so both produce the same signature
- * for an ordinary sentence. Edits elsewhere in the note leave it valid.
+ * A normal record keeps the note path, the displayed keyword text, and the
+ * normalized text just before and after the occurrence. Live Preview reads the
+ * context from the CodeMirror document and Reading View from the rendered
+ * block; the normalization strips Markdown formatting so both produce the same
+ * signature for an ordinary sentence. Edits elsewhere in the note leave it valid.
+ *
+ * A record with `allOccurrences` set keeps only the path and keyword text and
+ * hides every occurrence of that keyword in the note, including occurrences
+ * added later.
  */
 export interface IgnoredOccurrence {
     path: string;
     text: string;
     before: string;
     after: string;
+    allOccurrences?: boolean;
 }
 
 export interface OccurrenceContext {
@@ -46,6 +51,19 @@ export function occurrenceContext(text: string, from: number, to: number): Occur
     };
 }
 
+export function isKeywordIgnoredInNote(
+    records: IgnoredOccurrence[] | undefined,
+    path: string,
+    text: string,
+): boolean {
+    if (!records || records.length === 0) return false;
+    return records.some((record) =>
+        record.path === path
+        && record.text === text
+        && record.allOccurrences === true
+    );
+}
+
 export function isIgnoredOccurrence(
     records: IgnoredOccurrence[] | undefined,
     path: string,
@@ -56,7 +74,7 @@ export function isIgnoredOccurrence(
     return records.some((record) =>
         record.path === path
         && record.text === text
-        && record.before === context.before
-        && record.after === context.after
+        && (record.allOccurrences === true
+            || (record.before === context.before && record.after === context.after))
     );
 }

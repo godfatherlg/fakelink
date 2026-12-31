@@ -662,7 +662,7 @@ test('only live editor blocks are refreshed from a mixed set', () => {
 console.log('');
 console.log('ignored occurrences');
 
-const { occurrenceContext, isIgnoredOccurrence } = await loadTs('linker/ignoredOccurrences.ts');
+const { occurrenceContext, isIgnoredOccurrence, isKeywordIgnoredInNote } = await loadTs('linker/ignoredOccurrences.ts');
 
 test('source text and rendered text yield the same context', () => {
     const source = 'see **xqzig** and xqzig now';
@@ -689,10 +689,24 @@ test('ignore records only apply to their own note', () => {
     assert.equal(isIgnoredOccurrence(records, 'b.md', 'xqzig', ctx), false);
 });
 
+test('a keyword-wide ignore hides every occurrence of that keyword in its note only', () => {
+    const source = 'xqzig one, xqzig two';
+    const first = occurrenceContext(source, 0, 5);
+    const second = occurrenceContext(source, 11, 16);
+    const records = [{ path: 'note.md', text: 'xqzig', before: '', after: '', allOccurrences: true }];
+    assert.equal(isIgnoredOccurrence(records, 'note.md', 'xqzig', first), true);
+    assert.equal(isIgnoredOccurrence(records, 'note.md', 'xqzig', second), true);
+    assert.equal(isIgnoredOccurrence(records, 'other.md', 'xqzig', first), false);
+    assert.equal(isIgnoredOccurrence(records, 'note.md', 'other', first), false);
+    assert.equal(isKeywordIgnoredInNote(records, 'note.md', 'xqzig'), true);
+    assert.equal(isKeywordIgnoredInNote(records, 'note.md', 'other'), false);
+    assert.equal(isKeywordIgnoredInNote([{ path: 'note.md', text: 'xqzig', ...first }], 'note.md', 'xqzig'), false);
+});
+
 console.log('');
 console.log('keyword link selection');
 
-const { filterKeywordLinks } = await loadTs('linker/keywordLinks.ts');
+const { filterKeywordLinks, keywordAtOffset, uniqueKeywordTexts } = await loadTs('linker/keywordLinks.ts');
 
 test('all links of the chosen keyword are selected, including multi-target ones', () => {
     const items = [
@@ -704,6 +718,22 @@ test('all links of the chosen keyword are selected, including multi-target ones'
     // dropped here.
     assert.deepEqual(filterKeywordLinks(items, 'xqzig').map((x) => x.from), [30, 0]);
     assert.deepEqual(filterKeywordLinks(items, ''), []);
+});
+
+test('the keyword at an editor offset is found from scanned link ranges', () => {
+    const items = [
+        { from: 30, to: 35, displayText: 'xqzig' },
+        { from: 10, to: 15, displayText: 'other' },
+    ];
+    assert.equal(keywordAtOffset(items, 31), 'xqzig');
+    assert.equal(keywordAtOffset(items, 35), 'xqzig');
+    assert.equal(keywordAtOffset(items, 15), 'other');
+    assert.equal(keywordAtOffset(items, 20), '');
+});
+
+test('keyword names for the picker are unique and sorted', () => {
+    const items = [{ displayText: 'b' }, { displayText: 'a' }, { displayText: 'b' }];
+    assert.deepEqual(uniqueKeywordTexts(items), ['a', 'b']);
 });
 
 console.log('');
