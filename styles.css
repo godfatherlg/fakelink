@@ -798,7 +798,7 @@ body.virtual-link-bg.virtual-link-bg-unfocused-mask:not(.is-focused) .workspace:
   position: absolute;
   inset: 0;
   background: var(--fakelink-unfocused-mask);
-  z-index: 9999;
+  z-index: 30;
   pointer-events: none;
   transition: background 0.5s ease;
 }
@@ -810,6 +810,17 @@ body.virtual-link-bg.virtual-link-bg-unfocused-mask:not(.is-focused) .workspace:
 body.virtual-link-bg.virtual-link-bg-pane-focus .workspace,
 body.virtual-link-bg.virtual-link-bg-pane-focus .workspace-tabs {
   position: relative;
+}
+
+/* Obsidian draws a divider on resize handles, and highlights an active handle
+ * with --color-accent (a dark blue line). Both become conspicuous at the
+ * dim/bright boundary or next to a floating hover window, so make every handle
+ * fully transparent while pane-focus dimming is on; dragging still works. */
+body.virtual-link-bg.virtual-link-bg-pane-focus .workspace-leaf-resize-handle,
+body.virtual-link-bg.virtual-link-bg-pane-focus .workspace-leaf-resize-handle:hover,
+body.virtual-link-bg.virtual-link-bg-pane-focus .workspace-leaf-resize-handle.is-active {
+  border-color: transparent;
+  background-color: transparent;
 }
 
 /* Per-pane dimming: main area always; a sidebar's panes only when that sidebar
@@ -825,7 +836,7 @@ body.virtual-link-bg.virtual-link-bg-pane-focus.is-focused
   position: absolute;
   inset: 0;
   background: var(--fakelink-unfocused-mask);
-  z-index: 9999;
+  z-index: 30;
   pointer-events: none;
   transition: background 0.5s ease;
 }
@@ -844,7 +855,7 @@ body.virtual-link-bg.virtual-link-bg-pane-focus.is-focused
   top: 0;
   bottom: 0;
   background: var(--fakelink-unfocused-mask);
-  z-index: 999999;
+  z-index: 30;
   pointer-events: none;
   transition: background 0.5s ease;
 }
