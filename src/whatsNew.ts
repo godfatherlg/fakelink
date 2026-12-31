@@ -12,14 +12,15 @@ import { t } from './lang/helpers';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.24.44';
+export const WHATS_NEW_VERSION = '1.24.45';
 
 /**
  * Each entry is the English original - t() turns it into Chinese when the UI
  * language is Chinese, so there is nothing to keep in sync by hand.
  */
 const WHATS_NEW: string[] = [
-    'Maintenance release: nothing changes on screen. The target picker now marks the selected option with a class instead of the CSS :has selector, clearing the remaining style-lint warning from the community review.',
+    'New setting "Dim inactive panes" (independent of the window unfocused mask): while Obsidian has focus, only the active pane stays bright. Sidebars dim together with their side ribbons, including the toolbar, bottom bar and separator lines, with no bright seams.',
+    'New right-click item and command "Exclude all links of this keyword in this document": hides every occurrence of that keyword in the current note, including links added later, without affecting other notes.',
 ];
 
 export class WhatsNewModal extends Modal {
