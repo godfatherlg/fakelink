@@ -170,6 +170,10 @@ export class LinkerSettingTab extends PluginSettingTab {
                 await this.plugin.updateSettings({ backgroundUnfocusedMask: value as boolean });
                 this.applyBackgroundClasses();
                 break;
+            case 'backgroundPaneFocusMask':
+                await this.plugin.updateSettings({ backgroundPaneFocusMask: value as boolean });
+                this.applyBackgroundClasses();
+                break;
             case 'backgroundLineOpacity':
                 await this.plugin.updateSettings({ backgroundLineOpacity: value as number });
                 this.applyCssVar('--fakelink-line-alpha', String((value as number) / 100));
@@ -678,6 +682,10 @@ export class LinkerSettingTab extends PluginSettingTab {
                 }),
                 toggleDef(t('Unfocused mask'), 'backgroundUnfocusedMask', {
                     desc: t('Dims the workspace while the Obsidian window is unfocused, so you can tell where you are typing.'),
+                    visible: () => s.backgroundHighlight,
+                }),
+                toggleDef(t('Dim inactive panes'), 'backgroundPaneFocusMask', {
+                    desc: t('While the window is focused, dim every pane except the active one (main area, sidebars and their splits). Works on its own or together with the unfocused mask.'),
                     visible: () => s.backgroundHighlight,
                 }),
                 toggleDef(t('Color-only display'), 'colorOnlyDisplay', {

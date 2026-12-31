@@ -803,6 +803,62 @@ body.virtual-link-bg.virtual-link-bg-unfocused-mask:not(.is-focused) .workspace:
   transition: background 0.5s ease;
 }
 
+/* Independent switch "Dim inactive panes": while the window itself is focused,
+ * dim every pane except the active one. Obsidian marks the active pane with
+ * .mod-active on .workspace-tabs. The whole-workspace mask above applies only
+ * when the window loses focus, so the two never stack. */
+body.virtual-link-bg.virtual-link-bg-pane-focus .workspace,
+body.virtual-link-bg.virtual-link-bg-pane-focus .workspace-tabs {
+  position: relative;
+}
+
+/* Per-pane dimming: main area always; a sidebar's panes only when that sidebar
+ * itself holds the active pane (so an unfocused sidebar gets one uniform mask
+ * instead of double-dimming its panes). */
+body.virtual-link-bg.virtual-link-bg-pane-focus.is-focused
+  .workspace-split.mod-root .workspace-tabs:not(.mod-active)::after,
+body.virtual-link-bg.virtual-link-bg-pane-focus.is-focused
+  .workspace.is-left-sidedock-open.fk-left-sidedock-active .workspace-split.mod-left-split .workspace-tabs:not(.mod-active)::after,
+body.virtual-link-bg.virtual-link-bg-pane-focus.is-focused
+  .workspace.is-right-sidedock-open.fk-right-sidedock-active .workspace-split.mod-right-split .workspace-tabs:not(.mod-active)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--fakelink-unfocused-mask);
+  z-index: 9999;
+  pointer-events: none;
+  transition: background 0.5s ease;
+}
+
+/* An unfocused sidebar dims as ONE column together with its ribbon, toggle
+ * button, toolbar, bottom vault-profile bar and every separator line. Sizing
+ * the overlay from JS (ribbon + split widths) avoids any bright pixel seams.
+ * ::before is safe to reuse here because the whole-workspace mask above only
+ * applies when the window is NOT focused. */
+body.virtual-link-bg.virtual-link-bg-pane-focus.is-focused
+  .workspace.is-left-sidedock-open:not(.fk-left-sidedock-active)::after,
+body.virtual-link-bg.virtual-link-bg-pane-focus.is-focused
+  .workspace.is-right-sidedock-open:not(.fk-right-sidedock-active)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--fakelink-unfocused-mask);
+  z-index: 999999;
+  pointer-events: none;
+  transition: background 0.5s ease;
+}
+body.virtual-link-bg.virtual-link-bg-pane-focus.is-focused
+  .workspace.is-left-sidedock-open:not(.fk-left-sidedock-active)::after {
+  left: 0;
+  width: calc(var(--fk-left-column-width, 0px) + 2px);
+}
+body.virtual-link-bg.virtual-link-bg-pane-focus.is-focused
+  .workspace.is-right-sidedock-open:not(.fk-right-sidedock-active)::before {
+  right: 0;
+  width: calc(var(--fk-right-column-width, 0px) + 2px);
+}
+
 /* fakelink settings: clearer group hierarchy and row rhythm. */
 .fakelink-settings .setting-group {
   padding-bottom: 4px;

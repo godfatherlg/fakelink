@@ -44,6 +44,8 @@ const zhCN: Record<string, string> = {
     'Highlights the active tab: raised background, accent underline and label, bold text and soft shadow.': '突出当前标签页：加高背景、强调色下划线与文字、加粗文字和柔和投影。',
     'Unfocused mask': '失焦蒙版',
     'Dims the workspace while the Obsidian window is unfocused, so you can tell where you are typing.': 'Obsidian 窗口失去焦点时压暗工作区，便于分辨当前输入窗口。',
+    'Dim inactive panes': '压暗非激活分栏',
+    'While the window is focused, dim every pane except the active one (main area, sidebars and their splits). Works on its own or together with the unfocused mask.': '窗口有焦点时，只保留当前激活的分栏明亮，压暗其余栏位（主区、侧边栏及其分栏）。可单独开启，也可与「失焦蒙版」同时开启。',
 
     'Auto-toggle activation status by mode': '按模式自动切换激活状态',
     'Automatically enable in edit mode and disable in read mode (also enables in Canvas).': '编辑模式自动启用，阅读模式自动停用；Canvas 中自动启用。',

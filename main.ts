@@ -120,6 +120,7 @@ export interface LinkerPluginSettings {
     cursorLineColor: string;        // custom cursor-line colour ('' = caret colour)
     backgroundTabAccent: boolean;      // active tab header styling
     backgroundUnfocusedMask: boolean;  // mask over the workspace while unfocused
+    backgroundPaneFocusMask: boolean;  // when focused, dim every pane except the active one
     // Legacy field, kept ONLY as migration input. It is not part of the current
     // setting surface: it used to combine the accent and the mask into one
     // switch, and loadSettings is the one place allowed to read it (see there).
@@ -236,6 +237,7 @@ const DEFAULT_SETTINGS: LinkerPluginSettings = {
     backgroundCursorLine: true,
     backgroundTabAccent: true,
     backgroundUnfocusedMask: true,
+    backgroundPaneFocusMask: false,
     backgroundTabs: true, // deprecated: migration source only, never read at runtime
     backgroundLineOpacity: 10,
     cursorLineOpacity: 35,
@@ -1083,7 +1085,18 @@ export default class LinkerPlugin extends Plugin {
             // its <body> carries none of these classes.
             this.scheduleBackgroundSync();
         }));
-        this.registerEvent(this.app.workspace.on('active-leaf-change', () => { void this.handleLayoutChange(); }));
+        this.registerEvent(this.app.workspace.on('active-leaf-change', () => {
+            void this.handleLayoutChange();
+            this.updatePaneFocusClasses();
+        }));
+        this.registerEvent(this.app.workspace.on('layout-change', () => this.updatePaneFocusClasses()));
+        this.registerDomEvent(window, 'resize', () => this.updatePaneFocusClasses());
+        // Sidebar width changes when the user drags the resize handle.
+        const resizeObserver = new ResizeObserver(() => this.updatePaneFocusClasses());
+        for (const split of Array.from(document.querySelectorAll('.workspace-split.mod-sidedock'))) {
+            resizeObserver.observe(split);
+        }
+        this.register(() => resizeObserver.disconnect());
     }
 
     private registerIndexWatchers(): void {
@@ -1648,12 +1661,14 @@ export default class LinkerPlugin extends Plugin {
             }
             if (s.backgroundTabAccent) wanted.push('virtual-link-bg-tab-accent');
             if (s.backgroundUnfocusedMask) wanted.push('virtual-link-bg-unfocused-mask');
+            if (s.backgroundPaneFocusMask) wanted.push('virtual-link-bg-pane-focus');
         }
         if (s.alternativeDisplayStyle) wanted.push('virtual-linker-alt-style');
         if (s.colorOnlyDisplay) wanted.push('virtual-link-color-only');
         const known = [
             'virtual-link-bg', 'virtual-link-bg-tint', 'virtual-link-bg-lines',
             'virtual-link-bg-cursor', 'virtual-link-bg-cursor-3d', 'virtual-link-bg-tab-accent', 'virtual-link-bg-unfocused-mask',
+            'virtual-link-bg-pane-focus',
             'virtual-linker-alt-style', 'virtual-link-color-only',
         ];
         const vars: [string, string][] = [
@@ -1678,6 +1693,48 @@ export default class LinkerPlugin extends Plugin {
             const el = leaf.view?.containerEl;
             if (el) visit(el.ownerDocument);
         });
+        this.updatePaneFocusClasses();
+    }
+
+    /** Mark which sidedock holds the active pane in each window, so the
+     *  left/right ribbons can follow their sidebar's focus state (and stay
+     *  bright like the main area when that sidebar is closed). */
+    private updatePaneFocusClasses(): void {
+        const seen = new Set<Document>();
+        const visit = (ownerDoc: Document) => {
+            if (seen.has(ownerDoc)) return;
+            seen.add(ownerDoc);
+            for (const workspace of Array.from(ownerDoc.querySelectorAll<HTMLElement>('.workspace'))) {
+                const active = workspace.querySelector<HTMLElement>('.workspace-tabs.mod-active');
+                const leftActive = !!active?.closest('.workspace-split.mod-left-split');
+                const rightActive = !!active?.closest('.workspace-split.mod-right-split');
+                workspace.toggleClass('fk-left-sidedock-active', leftActive);
+                workspace.toggleClass('fk-right-sidedock-active', rightActive);
+                // One column-wide overlay covers the ribbon, the toggle button,
+                // the sidebar chrome and every separator line in a single layer.
+                const leftRibbon = workspace.querySelector<HTMLElement>('.workspace-ribbon.mod-primary');
+                const leftSplit = workspace.querySelector<HTMLElement>('.workspace-split.mod-left-split');
+                const rightRibbon = workspace.querySelector<HTMLElement>('.workspace-ribbon.mod-secondary');
+                const rightSplit = workspace.querySelector<HTMLElement>('.workspace-split.mod-right-split');
+                if (leftRibbon && leftSplit) {
+                    workspace.style.setProperty(
+                        '--fk-left-column-width',
+                        `${Math.ceil(leftRibbon.getBoundingClientRect().width + leftSplit.getBoundingClientRect().width)}px`
+                    );
+                }
+                if (rightRibbon && rightSplit) {
+                    workspace.style.setProperty(
+                        '--fk-right-column-width',
+                        `${Math.ceil(rightRibbon.getBoundingClientRect().width + rightSplit.getBoundingClientRect().width)}px`
+                    );
+                }
+            }
+        };
+        visit(activeWindow.document);
+        this.app.workspace.iterateAllLeaves((leaf) => {
+            const el = leaf.view?.containerEl;
+            if (el) visit(el.ownerDocument);
+        });
     }
 
     /** Undo applyBackgroundStyles(): drop the body classes and CSS variables it
@@ -1687,6 +1744,7 @@ export default class LinkerPlugin extends Plugin {
         const known = [
             'virtual-link-bg', 'virtual-link-bg-tint', 'virtual-link-bg-lines',
             'virtual-link-bg-cursor', 'virtual-link-bg-tab-accent', 'virtual-link-bg-unfocused-mask',
+            'virtual-link-bg-pane-focus', 'virtual-link-bg-cursor-3d',
             'virtual-linker-alt-style', 'virtual-link-color-only',
         ];
         const vars = [
