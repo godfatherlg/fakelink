@@ -2,7 +2,7 @@ import { LinkerPluginSettings } from 'main';
 import { t } from '../src/lang/helpers';
 import { App, MarkdownView, Menu, TFile } from 'obsidian';
 import { buildRealLinkReplacement, convertVirtualLinkToReal } from './convertLink';
-import { addIgnoreOccurrenceMenuItem, hostMarkdownPath } from '../src/ignoreOccurrence';
+import { addIgnoreOccurrenceMenuItem, addIgnoreKeywordMenuItem, hostMarkdownPath } from '../src/ignoreOccurrence';
 import { addConvertKeywordMenuItem } from '../src/convertKeyword';
 import { anchorContextText, chooseConversionTargets } from '../src/targetChoice';
 // The class lives in its own module now; it is imported back here because the
@@ -942,7 +942,10 @@ export function attachTableCellContextMenu(span: HTMLElement, match: VirtualMatc
         if (anchor) {
             // Host note of the table cell: the markdown view that owns the span.
             const ownerPath = hostMarkdownPath(match.plugin.app, span);
-            if (ownerPath) addIgnoreOccurrenceMenuItem(menu, match.plugin, anchor, ownerPath, match.originText);
+            if (ownerPath) {
+                addIgnoreOccurrenceMenuItem(menu, match.plugin, anchor, ownerPath, match.originText);
+                addIgnoreKeywordMenuItem(menu, match.plugin, ownerPath, match.originText);
+            }
             // Read the RAW path from data-href: the href attribute is
             // percent-encoded by the browser, so resolving from it failed for
             // paths with spaces/non-ASCII characters and the item silently

@@ -12,6 +12,7 @@ import { WhatsNewModal, WHATS_NEW_VERSION } from './src/whatsNew';
 import { copyLineUri, jumpToLine, openFileOnly } from './src/lineJump';
 import { addContextMenuItem, registerContextMenuEventCapture } from './src/contextMenu';
 import { registerEmbedReservation } from './src/embedReserve';
+import { excludeKeywordInActiveView } from './src/excludeKeyword';
 import type { IgnoredOccurrence } from './linker/ignoredOccurrences';
 
 // Only one centring loop may run per editor. The caller (keepAligned) requests
@@ -97,7 +98,7 @@ export interface LinkerPluginSettings {
     maxReferencesToHideLink: number; // Hide link when total references exceed this
     alwaysShowMultipleReferences: boolean;
     excludedKeywords: string[]; // Keywords to exclude from virtual linking
-    ignoredOccurrences: IgnoredOccurrence[]; // Individual occurrences hidden from the context menu
+    ignoredOccurrences: IgnoredOccurrence[]; // Occurrences or whole keywords hidden in a note from the context menu
     headerAutoAppendSuffix: boolean; // Auto-append suffix to new headers
     headerAutoAppendSymbol: string; // Symbol to append to headers
     headingSymbolWhitelist: string[]; // Symbols stripped from heading keywords
@@ -1330,6 +1331,14 @@ export default class LinkerPlugin extends Plugin {
             editorCallback: (editor: Editor, view: MarkdownView) => {
                 const modal = new BatchConvertModal(this.app, this.settings, this, null, view);
                 modal.open();
+            }
+        });
+
+        this.addCommand({
+            id: 'exclude-keyword-links-in-note',
+            name: t('Exclude all links of this keyword in this document'),
+            callback: () => {
+                void excludeKeywordInActiveView(this);
             }
         });
 

@@ -5,7 +5,7 @@ import { buildRealLinkReplacement, convertVirtualLinkToReal } from '../linker/co
 import { getVirtualLinkRawPath } from '../linker/virtualLinkMatch';
 import { LinkerCache } from '../linker/linkerCache';
 import { t } from './lang/helpers';
-import { addIgnoreOccurrenceMenuItem, hostMarkdownPath } from './ignoreOccurrence';
+import { addIgnoreOccurrenceMenuItem, addIgnoreKeywordMenuItem, hostMarkdownPath } from './ignoreOccurrence';
 import { addConvertKeywordMenuItem } from './convertKeyword';
 import { anchorContextText, chooseConversionTargets, type ConversionTarget } from './targetChoice';
 
@@ -146,7 +146,9 @@ export function addContextMenuItem(plugin: LinkerPluginType, menu: Menu, file: T
                 // that owns the occurrence is the pane containing the element.
                 const hostPath = hostMarkdownPath(app, linkElement) || (file instanceof TFile ? file.path : '');
                 if (hostPath) {
-                    addIgnoreOccurrenceMenuItem(menu, plugin, linkElement, hostPath, linkElement.getAttribute('origin-text') || '');
+                    const keyword = linkElement.getAttribute('origin-text') || '';
+                    addIgnoreOccurrenceMenuItem(menu, plugin, linkElement, hostPath, keyword);
+                    addIgnoreKeywordMenuItem(menu, plugin, hostPath, keyword);
                 }
 
                 // Show intelligent conversion options based on context

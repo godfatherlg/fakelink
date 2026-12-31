@@ -1,6 +1,6 @@
 import { Menu } from 'obsidian';
 import { EditorView } from '@codemirror/view';
-import { occurrenceContext, isIgnoredOccurrence } from '../linker/ignoredOccurrences';
+import { occurrenceContext, isIgnoredOccurrence, isKeywordIgnoredInNote } from '../linker/ignoredOccurrences';
 import type { IgnoredOccurrence } from '../linker/ignoredOccurrences';
 import { t } from './lang/helpers';
 import type LinkerPlugin from '../main';
@@ -71,6 +71,42 @@ export function addIgnoreOccurrenceMenuItem(
             .setIcon('eye-off')
             .onClick(() => {
                 void ignoreOccurrenceAtAnchor(plugin, anchor, path, fallbackText);
+            });
+    });
+}
+
+/** Hide every occurrence of `keyword` in the note at `path`, without affecting other notes. */
+export async function ignoreKeywordInNote(
+    plugin: LinkerPlugin,
+    path: string,
+    keyword: string,
+): Promise<boolean> {
+    if (!path || !keyword) return false;
+    const existing = plugin.settings.ignoredOccurrences ?? [];
+    if (isKeywordIgnoredInNote(existing, path, keyword)) return false;
+    await plugin.updateSettings({
+        ignoredOccurrences: [
+            ...existing,
+            { path, text: keyword, before: '', after: '', allOccurrences: true },
+        ],
+    });
+    plugin.updateManager.update();
+    return true;
+}
+
+/** Add the "Exclude all links of this keyword in this document" item to an already open menu. */
+export function addIgnoreKeywordMenuItem(
+    menu: Menu,
+    plugin: LinkerPlugin,
+    path: string,
+    keyword: string,
+): void {
+    if (!path || !keyword) return;
+    menu.addItem((item) => {
+        item.setTitle(t('Exclude all links of this keyword in this document'))
+            .setIcon('eye-off')
+            .onClick(() => {
+                void ignoreKeywordInNote(plugin, path, keyword);
             });
     });
 }
