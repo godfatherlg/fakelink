@@ -12,14 +12,14 @@ import { t } from './lang/helpers';
  * Update WHATS_NEW_VERSION and WHATS_NEW together when cutting a release; the
  * text mirrors RELEASE_NOTES.md.
  */
-export const WHATS_NEW_VERSION = '1.24.46';
+export const WHATS_NEW_VERSION = '1.24.47';
 
 /**
  * Each entry is the English original - t() turns it into Chinese when the UI
  * language is Chinese, so there is nothing to keep in sync by hand.
  */
 const WHATS_NEW: string[] = [
-    'Fixed pane-focus dimming over floating windows: the dim masks now sit below Hover Editor popovers, so maximised hover windows no longer show two vertical edges crossing them. Side-split divider handles are also fully transparent while dimming is on.',
+    'Polished "Dim inactive panes": the titlebar now dims uniformly with the sidebars without a darker strip at the top-left, window buttons dim with their column, and the Settings dialog is never covered by a dimmed bar (its close button stays clickable). Reloading the plugin recalculates the initial shading immediately.',
 ];
 
 export class WhatsNewModal extends Modal {

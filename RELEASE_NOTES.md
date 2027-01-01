@@ -1,17 +1,19 @@
-# 1.24.46
+# 1.24.47
 
 ## 中文
 
-维护版本：修复 1.24.45「压暗非激活分栏」在 Hover Editor 浮窗上的两条竖线。
+维护版本：继续完善 1.24.45 引入的「压暗非激活分栏」与标题栏阴影的对齐。
 
-- 遮罩层级从 `9999 / 999999` 降到 `30`：高于工作区内部元素（拖拽手柄 15、功能栏 10），低于 Hover Editor 浮窗（`41~43`）和 Obsidian 弹窗。浮窗最大化时不再被左右整列遮罩压出两条竖直明暗分界，浮窗完整盖住遮罩。
-- 开启分栏压暗时，所有 `.workspace-leaf-resize-handle`（含 `:hover`、`.is-active` 的深蓝 accent 高亮）的边框与背景均透明，明暗交界处不再出现分隔线或深蓝线；拖拽调整侧栏宽度照常可用。
-- 1.24.45 的功能（独立「压暗非激活分栏」开关、整列遮罩、#44 关键词整篇排除）均保留。
+- 删掉单独盖在 `.titlebar` 上的遮罩（之前在左上角与左侧整列遮罩叠成约 0.44 的黑带）；标题栏本身透明，直接透出 `.workspace` 的整窗/整列遮罩，各处深浅一致。
+- 右上角最小化 / 最大化 / 关闭按钮容器本身有不透明白底，现以更高优先级设为透明，让按钮随所在列一起变暗。
+- `.titlebar` 层级降到 `40`（低于设置弹窗 `50` 和 Hover Editor 浮窗 `41~43`）：打开设置时不再有暗条盖住弹窗顶部，关闭按钮可正常点击。
+- 插件重载后在 `onLayoutReady` 重算激活分栏与侧栏宽度，起始阴影立刻正确，不再需要手动切换焦点才刷新。
 
 ## English
 
-Maintenance release: fixes the two vertical edges that 1.24.45's "Dim inactive panes" masks drew over Hover Editor popovers.
+Maintenance release: further refines the "Dim inactive panes" shading and titlebar alignment introduced in 1.24.45.
 
-- Lowered the mask z-index from `9999 / 999999` to `30`: above workspace internals (resize handles 15, ribbons 10) but below Hover Editor popovers (`41–43`) and Obsidian modals. Maximised hover windows are no longer crossed by the left/right column mask edges and now cover the masks cleanly.
-- While pane-focus dimming is on, all `.workspace-leaf-resize-handle` elements (including `:hover` and `.is-active` accent highlights) have transparent borders and backgrounds, so no divider or dark-blue line appears at the dim/bright boundary. Dragging to resize sidebars still works.
-- All 1.24.45 features (independent "Dim inactive panes" switch, column-wide masks, #44 note-wide keyword exclusion) remain.
+- Removed the separate `.titlebar` overlay, which stacked with the left-column mask at the top-left corner (~0.44 darkness). The transparent titlebar now shows the workspace's own window/column masks uniformly.
+- The opaque right titlebar button container is now transparent at higher specificity, so the minimize/maximize/close buttons dim together with their column.
+- Lowered `.titlebar` to z-index `40` (below the settings modal `50` and Hover Editor popovers `41–43`), so opening Settings never gets a dimmed bar over its top and the close button stays clickable.
+- Recalculates pane-focus classes and sidebar widths on `onLayoutReady`, so a plugin reload shows the correct initial shading immediately without having to switch panes first.
