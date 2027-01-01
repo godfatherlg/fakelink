@@ -1,19 +1,29 @@
-# 1.24.47
+# 1.24.48
 
 ## 中文
 
-维护版本：继续完善 1.24.45 引入的「压暗非激活分栏」与标题栏阴影的对齐。
+整合社区贡献者 **Kageetai** 的 PR #45。
 
-- 删掉单独盖在 `.titlebar` 上的遮罩（之前在左上角与左侧整列遮罩叠成约 0.44 的黑带）；标题栏本身透明，直接透出 `.workspace` 的整窗/整列遮罩，各处深浅一致。
-- 右上角最小化 / 最大化 / 关闭按钮容器本身有不透明白底，现以更高优先级设为透明，让按钮随所在列一起变暗。
-- `.titlebar` 层级降到 `40`（低于设置弹窗 `50` 和 Hover Editor 浮窗 `41~43`）：打开设置时不再有暗条盖住弹窗顶部，关闭按钮可正常点击。
-- 插件重载后在 `onLayoutReady` 重算激活分栏与侧栏宽度，起始阴影立刻正确，不再需要手动切换焦点才刷新。
+**新功能（默认关闭）**
+- 设置 → Files 新增「遵循 Obsidian 的排除文件设置」（`respectObsidianExclusions`）：开启后，Obsidian「设置 → 文件与链接 → 排除的文件」中的路径不再作为虚拟链接目标，**即使笔记带有 FakeLink 包含标签**；右键菜单也会对这类文件隐藏「Include this file」。
+- 修改 Obsidian 排除列表时，即使文件 mtime 未变也会重建索引，下次索引重建即生效；若 Obsidian 内部 matcher `metadataCache.isUserIgnored` 不可用，则自动回退到插件原有过滤规则。
+
+**验证**
+- `npm run build` 通过，`npx eslint .` 0 错误 0 警告，`npm test` **86 passed**（新增 2 条测试）。
+- 独立 9222 测试实例实测：开关默认关、打开生效、`isUserIgnored` stub 匹配正常；测试库临时文件已清理。
+
+感谢 Kageetai 的贡献。
 
 ## English
 
-Maintenance release: further refines the "Dim inactive panes" shading and titlebar alignment introduced in 1.24.45.
+Integrates community PR #45 from **Kageetai**.
 
-- Removed the separate `.titlebar` overlay, which stacked with the left-column mask at the top-left corner (~0.44 darkness). The transparent titlebar now shows the workspace's own window/column masks uniformly.
-- The opaque right titlebar button container is now transparent at higher specificity, so the minimize/maximize/close buttons dim together with their column.
-- Lowered `.titlebar` to z-index `40` (below the settings modal `50` and Hover Editor popovers `41–43`), so opening Settings never gets a dimmed bar over its top and the close button stays clickable.
-- Recalculates pane-focus classes and sidebar widths on `onLayoutReady`, so a plugin reload shows the correct initial shading immediately without having to switch panes first.
+**New feature (off by default)**
+- New "Respect Obsidian’s excluded files" switch (`respectObsidianExclusions`) under Files: when enabled, paths listed in Obsidian's **Settings → Files and links → Excluded files** are skipped as virtual link targets, **even if tagged to include**; the file menu also hides "Include this file" for those notes.
+- Changes to Obsidian's exclusion list trigger re-indexing even when a file's mtime is unchanged, taking effect on the next index rebuild. If Obsidian's internal `metadataCache.isUserIgnored` matcher is unavailable, the plugin falls back to its own filters.
+
+**Verified**
+- `npm run build` passes, `npx eslint .` is clean (0 errors, 0 warnings), `npm test`: **86 passed** (2 new tests).
+- Tested in the dedicated 9222 test instance: setting defaults to off, enabling works, stubbed `isUserIgnored` matches; temporary test files cleaned up.
+
+Thanks to Kageetai for the contribution.
