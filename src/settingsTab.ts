@@ -453,6 +453,9 @@ export class LinkerSettingTab extends PluginSettingTab {
                 toggleDef(t('Include all files'), 'includeAllFiles', {
                     desc: t('Include all files, not just glossary folders.'),
                 }),
+                toggleDef(t('Respect Obsidian’s excluded files'), 'respectObsidianExclusions', {
+                    desc: t('Skip link targets in Obsidian’s Excluded files list, even if tagged to include. List changes apply on the next index rebuild.'),
+                }),
                 textAreaDef(t('Glossary folders'), 'linkerDirectories', {
                     desc: t('Folders used as the glossary, one per line.'),
                     placeholder: t('Directory names, one per line'),

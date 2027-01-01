@@ -156,6 +156,53 @@ test('an inner substring is rejected unless matchAnyPartsOfWords is on', () => {
     assert.equal(PrefixTree.shouldAcceptWordMatch(S(true, false, false), 'nit', false, false), true);
 });
 
+console.log('Obsidian excluded files');
+
+test('Obsidian exclusions are opt-in and rechecked for unchanged link targets', () => {
+    const file = { path: 'Archive/Example.md', basename: 'Example', stat: { mtime: 1 } };
+    const settings = {
+        includeAllFiles: true,
+        linkerDirectories: [],
+        excludedDirectories: [],
+        excludedExtensions: [],
+        excludedKeywords: [],
+        tagToIncludeFile: 'linker-include',
+    };
+    const metadataCache = {
+        getFileCache: () => ({ tags: ['#linker-include'] }),
+        isUserIgnored(path) { return path === file.path; },
+    };
+    const tree = new PrefixTree({ metadataCache, vault: { getFileByPath: () => file } }, settings);
+    tree.addFileToTree(file);
+    assert.equal(tree.setIndexedFilePaths.has(file.path), true);
+
+    assert.equal(tree.fileIsUpToDate(file), true);
+    settings.respectObsidianExclusions = true;
+    assert.equal(tree.isFileExcluded(file), true);
+    assert.equal(tree.fileIsUpToDate(file), false);
+    tree.addFileToTree(file);
+    assert.equal(tree.setIndexedFilePaths.has(file.path), false);
+
+    metadataCache.isUserIgnored = () => false;
+    assert.equal(tree.fileIsUpToDate(file), false);
+    tree.addFileToTree(file);
+    assert.equal(tree.setIndexedFilePaths.has(file.path), true);
+});
+
+test('missing Obsidian matcher preserves FakeLink directory exclusions', () => {
+    const settings = {
+        respectObsidianExclusions: true,
+        includeAllFiles: true,
+        linkerDirectories: [],
+        excludedDirectories: ['Archive'],
+        excludedExtensions: [],
+    };
+    const app = { metadataCache: { getFileCache: () => null }, vault: { getFileByPath: path => ({ path }) } };
+    const tree = new PrefixTree(app, settings);
+    assert.equal(tree.isFileExcluded({ path: 'Archive/Example.md' }), true);
+    assert.equal(tree.isFileExcluded({ path: 'Notes/Example.md' }), false);
+});
+
 console.log('CJK and spaced-script word boundaries');
 
 function scanKeywordText(text, keyword) {

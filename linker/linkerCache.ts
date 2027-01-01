@@ -1024,7 +1024,19 @@ export class PrefixTree {
         return this.shouldExcludeFile(file);
     }
 
+    isIgnoredByObsidian(path: string): boolean {
+        if (!this.settings.respectObsidianExclusions) return false;
+
+        // Obsidian's path matcher is internal and may be absent on some versions.
+        const cache = this.app.metadataCache as App['metadataCache'] & {
+            isUserIgnored?: (path: string) => boolean;
+        };
+        return typeof cache.isUserIgnored === 'function' && cache.isUserIgnored(path);
+    }
+
     private shouldExcludeFile(file: TFile): boolean {
+        if (this.isIgnoredByObsidian(file.path)) return true;
+
         const path = file.path;
 
         // Auto-excluded renamed duplicate (longer-named note sharing the first
@@ -1421,7 +1433,10 @@ export class PrefixTree {
     private fileIsUpToDate(file: TFile) {
         const mtime = file.stat.mtime;
         const path = file.path;
-        return this.mapIndexedFilePathsToUpdateTime.has(path) && this.mapIndexedFilePathsToUpdateTime.get(path) === mtime;
+        // Changing Obsidian's exclusion list leaves the note's mtime untouched.
+        return this.mapIndexedFilePathsToUpdateTime.has(path)
+            && this.mapIndexedFilePathsToUpdateTime.get(path) === mtime
+            && !this.isIgnoredByObsidian(path);
     }
 
     /**
