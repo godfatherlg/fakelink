@@ -191,6 +191,8 @@ const zhCN: Record<string, string> = {
     'Include all files, not just glossary folders.': '包含所有文件，不限词库目录。',
     'Glossary folders': '词库目录',
     'Folders used as the glossary, one per line.': '作为词库的目录，每行一个。',
+    'Respect Obsidian’s excluded files': '遵循 Obsidian 的排除文件设置',
+    'Skip link targets in Obsidian’s Excluded files list, even if tagged to include. List changes apply on the next index rebuild.': '排除 Obsidian 排除列表中的链接目标，即使文件带有包含标签。列表更改将在下次重建索引时生效。',
     'Excluded directories': '排除的目录',
     'Files in these folders are not linked (unless tagged to include); one per line.': '这些目录中的文件不作为链接目标（带包含标签的除外），每行一个。',
     'Tag to include file': '包含文件的标签',

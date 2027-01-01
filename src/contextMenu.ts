@@ -240,9 +240,8 @@ export function addContextMenuItem(plugin: LinkerPluginType, menu: Menu, file: T
         // this file" - a dead menu item.
         // instanceof narrows the TAbstractFile argument instead of casting it;
         // folders have no frontmatter to tag, so they count as already excluded.
-        const excludedByIndex = file instanceof TFile
-            ? LinkerCache.getInstance(app, settings).cache.isFileExcluded(file)
-            : true;
+        const tree = LinkerCache.getInstance(app, settings).cache;
+        const excludedByIndex = file instanceof TFile ? tree.isFileExcluded(file) : true;
         if (!excludedByIndex) {
             // Item to exclude a virtual link from the linker
             // This action adds the settings.tagToExcludeFile to the file
@@ -295,8 +294,8 @@ export function addContextMenuItem(plugin: LinkerPluginType, menu: Menu, file: T
                         }
                     });
             });
-        } else {
-            //Item to include a virtual link from the linker
+        } else if (file instanceof TFile && !tree.isIgnoredByObsidian(file.path)) {
+            // The include tag cannot override Obsidian's exclusions.
             // This action adds the settings.tagToIncludeFile to the file
             menu.addItem((item) => {
                 item.setTitle(t('Include this file'))

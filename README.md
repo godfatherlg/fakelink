@@ -177,6 +177,12 @@ These tags can be changed in settings.
 
 You can also exclude specific folders.
 
+Enable **Files → Respect Obsidian’s excluded files** to skip virtual link targets
+matched by **Settings → Files and links → Excluded files**, even with the include
+tag. This option is off by default. Changes to Obsidian’s list apply on the next
+index rebuild. If Obsidian’s internal matcher is unavailable, FakeLink continues
+using its own filters.
+
 ---
 
 ## Case Sensitivity

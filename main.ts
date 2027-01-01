@@ -42,6 +42,7 @@ export interface LinkerPluginSettings {
     matchEndOfWords: boolean;
     matchBeginningOfWords: boolean;
     includeAllFiles: boolean;
+    respectObsidianExclusions: boolean;
     linkerDirectories: string[];
     excludedDirectories: string[];
     excludedDirectoriesForLinking: string[];
@@ -177,6 +178,7 @@ const DEFAULT_SETTINGS: LinkerPluginSettings = {
     matchBeginningOfWords: true,
     suppressSuffixForSubWords: false,
     includeAllFiles: true,
+    respectObsidianExclusions: false,
     linkerDirectories: ['Glossary'],
     excludedDirectories: [],
     excludedDirectoriesForLinking: [],
@@ -288,7 +290,7 @@ export default class LinkerPlugin extends Plugin {
     // side: a missed index-relevant key costs one extra rebuild per change,
     // while wrongly listing a render-only key would leave stale matching.
     private static readonly INDEX_RELEVANT_SETTINGS: ReadonlySet<string> = new Set([
-        'linkerActivated', 'includeAllFiles', 'linkerDirectories',
+        'linkerActivated', 'includeAllFiles', 'respectObsidianExclusions', 'linkerDirectories',
         'excludedDirectories', 'excludedDirectoriesForLinking', 'excludedExtensions',
         'matchAnyPartsOfWords', 'matchEndOfWords', 'matchBeginningOfWords',
         'includeHeaders', 'allowSameNoteHeaderLinks', 'headerMatchSymbols', 'headerMatchOnlyBetweenSymbols',

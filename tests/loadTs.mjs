@@ -8,17 +8,18 @@ const require = createRequire(import.meta.url);
  *
  * There is no test runner in the project and no desire to add one: esbuild is
  * already a devDependency, so a module is bundled to CommonJS in memory and
- * evaluated. `obsidian` is stubbed - it only exists inside the app - and every
- * name that could be imported from it resolves to a harmless placeholder class,
- * which is enough because the values under test never call into it.
+ * evaluated. Stub Obsidian classes and read plain tag strings from test fixtures.
  */
 const stubObsidian = {
     name: 'stub-obsidian',
     setup(build) {
         build.onResolve({ filter: /^obsidian$/ }, () => ({ path: 'obsidian', namespace: 'stub' }));
         build.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
-            // A Proxy would break `new`, so hand out a class for any name.
-            contents: 'module.exports = new Proxy({}, { get: () => class Stub {} });',
+            contents: `
+                module.exports = new Proxy({ TFile: class TFile {}, getAllTags: cache => cache.tags ?? [] }, {
+                    get: (target, key) => key === '__esModule' ? true : target[key] ?? class Stub {},
+                });
+            `,
             loader: 'js',
         }));
     },
