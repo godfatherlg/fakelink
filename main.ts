@@ -850,6 +850,9 @@ export default class LinkerPlugin extends Plugin {
             if (!lc.cache.isReady) {
                 lc.updateCache(true);
             }
+            // Sidebar widths and .mod-active are only reliable once the layout
+            // has settled (including right after a plugin reload).
+            this.updatePaneFocusClasses();
         });
 
         this.registerIndentBackground();

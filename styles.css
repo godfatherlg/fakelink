@@ -803,6 +803,15 @@ body.virtual-link-bg.virtual-link-bg-unfocused-mask:not(.is-focused) .workspace:
   transition: background 0.5s ease;
 }
 
+/* The titlebar itself is transparent and fixed over .workspace, so the masks
+ * above/below already show through it. Only its right button container has an
+ * opaque background; make it transparent too so the window buttons dim with
+ * their column instead of staying bright or getting double-dimmed. */
+body.virtual-link-bg.virtual-link-bg-pane-focus.is-hidden-frameless:not(.is-fullscreen) .titlebar-button-container.mod-right,
+body.virtual-link-bg.virtual-link-bg-unfocused-mask.is-hidden-frameless:not(.is-fullscreen) .titlebar-button-container.mod-right {
+  background-color: transparent;
+}
+
 /* Independent switch "Dim inactive panes": while the window itself is focused,
  * dim every pane except the active one. Obsidian marks the active pane with
  * .mod-active on .workspace-tabs. The whole-workspace mask above applies only
@@ -810,6 +819,14 @@ body.virtual-link-bg.virtual-link-bg-unfocused-mask:not(.is-focused) .workspace:
 body.virtual-link-bg.virtual-link-bg-pane-focus .workspace,
 body.virtual-link-bg.virtual-link-bg-pane-focus .workspace-tabs {
   position: relative;
+}
+
+/* Obsidian's titlebar defaults to z-index 60, above its settings modal
+ * (--layer-modal: 50) and Hover Editor popovers (41-43). Putting it below both
+ * lets a modal cover the titlebar so its close button stays clickable and the
+ * top 39px never shows a dimmed strip over the dialog. */
+body.virtual-link-bg.virtual-link-bg-pane-focus .titlebar {
+  z-index: 40;
 }
 
 /* Obsidian draws a divider on resize handles, and highlights an active handle
